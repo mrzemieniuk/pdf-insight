@@ -183,3 +183,4 @@ Szczegóły i odrzucone alternatywy: `docs/adr/`.
 | [0005](adr/0005-obrona-przed-prompt-injection.md) | Obrona przed prompt injection |
 | [0006](adr/0006-gemini-model-i-parametry.md) | Model Gemini, parametry i schemat odpowiedzi |
 | [0007](adr/0007-deploy-cloud-run-wif.md) | Deploy na Cloud Run przez Workload Identity Federation |
+| [0008](adr/0008-ekstrakcja-pdf-js.md) | Ekstrakcja tekstu w przeglądarce: pdf.js, czyszczenie i bezpieczeństwo |

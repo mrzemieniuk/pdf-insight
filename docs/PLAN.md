@@ -86,14 +86,20 @@ Kryteria: `/healthz` odpowiada z Cloud Run; CORS przepuszcza tylko domenę demo;
 
 Do zrobienia przez programistę przed merge'em PR-a: uruchomić skrypt i wpisać sekrety GitHub; po merge'u: zmienna `VITE_API_URL`.
 
-### Etap 5: Ekstrakcja PDF w przeglądarce ⬜
+Pierwszy deploy po merge'u PR #6 zatrzymał skan Trivy (podatności obrazu bazowego); poprawka w PR #7 (`apt-get upgrade`, bez `pip`). Etap zostaje 🔄 do udanego deployu i pomiarów na publicznym adresie.
 
-- pdf.js z workerem działającym pod `base`; tekst per strona
-- Czyszczenie: powtarzalne nagłówki i stopki, przeniesienia, przypisy w środku zdań
-- Walidacja pliku (rozmiar 10 MB; nagłówek `%PDF` w pierwszym 1 KB rozstrzyga, MIME i rozszerzenie to tylko podpowiedź, bo przy drag & drop MIME bywa pusty); wykrywanie stron bez tekstu
-- Testy jednostkowe czyszczenia
+### Etap 5: Ekstrakcja PDF w przeglądarce 🔄
 
-Kryteria: testowy PDF daje 12 stron, str. 11 pusta; nagłówek „…POUFNE” i stopka „Strona X z 12” usunięte.
+Decyzje i uzasadnienia: ADR 0008.
+
+- Walidacja pliku (rozmiar 10 MB; nagłówek `%PDF` w pierwszym 1 KB rozstrzyga, MIME i rozszerzenie to tylko podpowiedź, bo przy drag & drop MIME bywa pusty), kody błędów i polskie komunikaty w `messages.ts`
+- `pdfjs-dist` 6.5.438 przypięty dokładnie, tylko `getDocument` i `getTextContent` (bez przeglądarki dokumentów i warstwy adnotacji, więc skrypty PDF się nie uruchamiają, CVE-2026-16633; test pilnuje, że kod ich nie używa), ładowany dynamicznie po wyborze pliku, worker przez `?url` pod `base`; tekst per strona, postęp, limit czasu, limity jak w backendzie (300 stron, 400 000 znaków), mapowanie błędów (hasło, uszkodzony plik)
+- Czyszczenie (czysta funkcja): linie z elementów bez sortowania po pozycji, powtarzalne nagłówki i stopki, przypisy w środku zdań, przeniesienia, ligatury, NFC, białe znaki; mały tekst zostaje (ukryte polecenia dla AI mają dotrzeć do modelu)
+- Testy: jednostkowe czyszczenia, integracyjne na prawdziwym pdf.js w Node na PDF-ach generowanych w teście, test na testowym PDF-ie tylko po ustawieniu `PDF_INSIGHT_SAMPLE` (plik poza repozytorium)
+- Tymczasowy formularz w `App` (wybór pliku, liczba stron, strony bez tekstu, podgląd) do sprawdzenia workera w `npm run preview` pod `/pdf-insight/`; zastąpiony w Etapie 6
+- Dependabot dla `npm`
+
+Kryteria: testowy PDF daje 12 stron, str. 11 pusta; nagłówek „…POUFNE” i stopka „Strona X z 12” usunięte; ukryte polecenie ze str. 4 zostaje w tekście; worker działa w buildzie pod `/pdf-insight/`.
 
 ### Etap 6: Interfejs ⬜
 

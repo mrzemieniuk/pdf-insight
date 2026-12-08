@@ -1,5 +1,6 @@
-# Keeps the pinned commit SHAs of GitHub Actions current. Each update arrives as a normal PR
-# that goes through CI and review (ADR 0007).
+# Keeps pinned dependencies current: the commit SHAs of GitHub Actions (ADR 0007) and the npm
+# packages of the frontend, above all pdfjs-dist, a parser of untrusted files (ADR 0008).
+# Each update arrives as a normal PR that goes through CI and review.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -8,3 +9,13 @@ updates:
       interval: weekly
     commit-message:
       prefix: "ci"
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore"
+    groups:
+      dev-tooling:
+        dependency-type: development
+        update-types: [minor, patch]
