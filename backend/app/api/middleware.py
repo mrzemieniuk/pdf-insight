@@ -21,9 +21,13 @@ logger = logging.getLogger("pdf_insight.access")
 
 MAX_LOGGED_PATH = 100
 
+# Set on every response. The API only returns JSON about one document, so nothing may be cached
+# (by the browser or an intermediary) and nothing may be re-interpreted as another content type.
+SECURITY_HEADERS = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"}
+
 
 class RequestContextMiddleware:
-    """Gives every request an id, logs metadata and turns unhandled errors into a 500 response.
+    """Gives every request an id and security headers, logs metadata, turns errors into a 500.
 
     Sits inside the CORS middleware, so even a 500 carries CORS headers.
     """
@@ -47,7 +51,10 @@ class RequestContextMiddleware:
             if message["type"] == "http.response.start":
                 status = message["status"]
                 response_started = True
-                MutableHeaders(scope=message)["X-Request-ID"] = request_id
+                headers = MutableHeaders(scope=message)
+                headers["X-Request-ID"] = request_id
+                for name, value in SECURITY_HEADERS.items():
+                    headers[name] = value
             await send(message)
 
         try:

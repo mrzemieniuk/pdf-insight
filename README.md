@@ -84,6 +84,10 @@ Wzory: [frontend/.env.example](frontend/.env.example), [backend/.env.example](ba
 
 `VITE_API_URL` (frontend) to adres backendu. Na produkcji to zmienna repozytorium GitHub Actions (nie sekret, adres jest publiczny), czytana przy budowaniu strony. Build kończy się błędem, gdy jej brakuje albo nie jest adresem `https://` (poza `localhost`), a ta sama wartość trafia do polityki CSP strony (ADR 0009).
 
+## Bezpieczeństwo
+
+Przegląd z wynikami sprawdzeń i odchyleniami: [docs/SECURITY.md](docs/SECURITY.md). W skrócie: bez klucza API (konto usługi), tekst PDF traktowany jako dane, a nie polecenia, CORS tylko dla dema, limity żądań i rozmiaru, CSP i render wyłącznie jako tekst, zależności i akcje GitHub przypięte i skanowane.
+
 ## Jakość wyników (evale)
 
 Evale uruchamia się ręcznie na prawdziwym modelu (kosztują, a model nie jest deterministyczny), każdy przypadek 5 razy. Metoda, wyniki i ograniczenia pomiaru: [ADR 0012](docs/adr/0012-evale-modelu.md).
