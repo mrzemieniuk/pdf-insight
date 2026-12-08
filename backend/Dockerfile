@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Stage 1: install the locked dependencies with uv into a virtual environment.
-FROM python:3.14-slim AS builder
+FROM python:3.15-slim AS builder
 COPY --from=ghcr.io/astral-sh/uv:0.13.13 /uv /uvx /bin/
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
@@ -13,7 +13,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 COPY app ./app
 
 # Stage 2: a slim runtime image without uv or build tools, running as a non-root user.
-FROM python:3.14-slim
+FROM python:3.15-slim
 # Apply the Debian security fixes that the base image has not picked up yet (the scan blocks the
 # deploy on fixable HIGH and CRITICAL findings). Remove pip too: nothing installs packages in the
 # running image, and pip ships its own vendored libraries that scanners report.
