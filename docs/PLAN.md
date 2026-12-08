@@ -42,7 +42,7 @@ Kryteria: oba schematy akceptują i odrzucają te same fixtures.
 
 Zmergowany jako PR #3; `Backend` jest wymaganym sprawdzeniem w rulesecie.
 
-### Etap 3a: Backend: powłoka API 🔄
+### Etap 3a: Backend: powłoka API ✅
 
 Etap 3 podzielony na dwa PR-y: powłoka API nie potrzebuje GCP ani modelu.
 
@@ -55,14 +55,16 @@ Etap 3 podzielony na dwa PR-y: powłoka API nie potrzebuje GCP ani modelu.
 
 Kryteria: testy zielone, każdy kod błędu z `ARCHITECTURE.md` pokryty testem, logi bez treści dokumentu.
 
-### Etap 3b: Backend: analiza Gemini ⬜
+Zmergowany jako PR #4.
 
-- Klient Gemini (Vertex AI, ADC, `enterprise=True`, jawny projekt i lokalizacja), structured output, `thinking_level=LOW`, jedna ponowna próba z błędem walidacji, budżet czasu
+### Etap 3b: Backend: analiza Gemini 🔄
+
+- Klient Gemini (Vertex AI, ADC, `enterprise=True`, jawny projekt i lokalizacja), structured output, `thinking_level=LOW`, temperatura zostaje domyślna (dla Gemini 3 dokumentacja odradza zmianę), `max_output_tokens` z zapasem, bo w modelach z myśleniem wlicza się w niego także myślenie. Jedna ponowna próba z błędem walidacji, budżet czasu
 - Lokalizacja: endpoint wielo-regionalny `eu` (przetwarzanie w UE), do potwierdzenia pierwszym wywołaniem
 - Prompt `analyze_v1` w pliku, zasady z ADR 0005
-- Schemat dla modelu: część modelowa (bez `fileName`, `pages`, `warnings`, `meta`, które ustawia backend), uproszczona do podzbioru JSON Schema obsługiwanego przez Gemini; pełne reguły sprawdza Pydantic
+- Schemat dla modelu: część modelowa (bez `fileName`, `pages`, `warnings`, `meta`, które ustawia backend), napisana ręcznie z pól obsługiwanych przez Gemini (bez `pattern` i `minLength`); pełne reguły sprawdza Pydantic. Model raportuje też wykryte polecenia w tekście dokumentu
 - Post-processing: weryfikacja kwot i dat względem tekstu, liczba zdań podsumowania (3–5) jako ostrzeżenie `SUMMARY_LENGTH`, pozostałe ostrzeżenia
-- Wybór modelu na podstawie pomiaru (czas, jakość na E-01…E-12) wśród `gemini-3.5-flash-lite`, `gemini-3.5-flash` i `gemini-3.8-flash`
+- Wybór modelu na podstawie pomiaru (czas, jakość na E-01…E-12) wśród `gemini-3.5-flash-lite`, `gemini-3.5-flash` i `gemini-3.8-flash`; metoda i wynik w ADR 0006. Skrypt pomiarowy w `backend/tests/evals/` wypisuje tylko metadane, a tekst testowego PDF-a zostaje poza repozytorium
 - Dockerfile wieloetapowy (`python:3.14-slim`, uv, użytkownik inny niż root), `.dockerignore`, komenda `docker run` w README
 - Testy z zamockowanym modelem
 
