@@ -81,6 +81,12 @@ def read_pages(path: Path) -> list[PageText]:
     return [PageText(number=n, text=text) for n, text in enumerate(chunks, start=1)]
 
 
+def repeat_pages(pages: list[PageText], times: int) -> list[PageText]:
+    """The same pages ``times`` over, numbered 1..N: a long document for timing runs."""
+    texts = [page.text for page in pages] * max(1, times)
+    return [PageText(number=n, text=text) for n, text in enumerate(texts, start=1)]
+
+
 def checks_for_the_test_contract(result: AnalysisResult) -> dict[str, bool]:
     """The traps of the test document (docs/PLAN.md, E-01 to E-12), as far as they can be judged
     without reading the text: values and codes only."""
@@ -158,6 +164,13 @@ async def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("pages_file", type=Path)
     parser.add_argument("--models", required=True, help="comma-separated model ids")
     parser.add_argument("--runs", type=int, default=1)
+    parser.add_argument(
+        "--repeat",
+        type=int,
+        default=1,
+        help="repeat the whole document N times (pages renumbered) to measure a long document; "
+        "the checks of the test contract only apply to the original, so they are skipped",
+    )
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args(argv)
 
@@ -171,7 +184,7 @@ async def main(argv: Sequence[str] | None = None) -> int:
         out = None
 
     settings = _Env()
-    pages = read_pages(args.pages_file)
+    pages = repeat_pages(read_pages(args.pages_file), args.repeat)
     empty = [page.number for page in pages if not page.text.strip()]
     write(f"pages={len(pages)} pages_without_text={empty or '-'}")
 
@@ -185,6 +198,8 @@ async def main(argv: Sequence[str] | None = None) -> int:
                 f"attempts={row.attempts} tokens_in={row.input_tokens} "
                 f"tokens_out={row.output_tokens}"
             )
+            if args.repeat > 1:
+                row.checks = {}
             write(f"  {row.counts}")
             write(f"  warnings: {row.warnings}")
             for name, passed in row.checks.items():

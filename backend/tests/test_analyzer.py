@@ -2,6 +2,7 @@
 
 import json
 import logging
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -10,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.errors import AppError
+from app.api.models import AnalyzeRequest, PageText
 from app.factory import create_app
 from app.llm.analyzer import (
     MAX_ATTEMPTS,
@@ -130,6 +132,48 @@ async def test_the_first_attempt_gets_the_model_timeout() -> None:
     analyzer, client = analyzer_with([reply()])
     await analyzer.analyze(contract_request())
     assert client.calls[0].timeout == MODEL_TIMEOUT_SECONDS
+
+
+# --- a long document: one call, nothing dropped (ADR 0010) ------------------------------------
+
+
+def long_request(pages: int = 132, filler_chars: int = 2_800) -> AnalyzeRequest:
+    """The contract pages, then filler up to ``pages``: close to the longest allowed text."""
+    head = contract_request().pages
+    filler = [
+        PageText(number=number, text=f"Strona wypełniająca {number}. " + "x" * filler_chars)
+        for number in range(len(head) + 1, pages + 1)
+    ]
+    return AnalyzeRequest(fileName="duza-umowa.pdf", pages=[*head, *filler])
+
+
+async def test_a_long_document_is_one_call_with_every_page() -> None:
+    analyzer, client = analyzer_with([reply()])
+    request = long_request()
+    result = await analyzer.analyze(request)
+    assert len(client.calls) == 1
+    prompt = client.calls[0].turns[0].text
+    assert "Strona wypełniająca 132." in prompt  # the last page reached the model
+    assert INJECTION in prompt
+    assert result.document.pages == 132
+    assert result.meta is not None
+    assert result.meta.chunks == 1
+
+
+async def test_a_long_document_keeps_the_page_numbers_of_the_warnings() -> None:
+    result = await analyzer_with([reply()])[0].analyze(long_request())
+    assert [(w.code, w.pages) for w in result.warnings] == [("EMBEDDED_INSTRUCTIONS", [4])]
+
+
+async def test_post_processing_a_long_document_is_fast() -> None:
+    started = time.monotonic()
+    await analyzer_with([reply()])[0].analyze(long_request())
+    assert time.monotonic() - started < 3.0
+
+
+async def test_the_first_attempt_may_use_almost_the_whole_budget() -> None:
+    assert MODEL_TIMEOUT_SECONDS <= TOTAL_BUDGET_SECONDS
+    assert TOTAL_BUDGET_SECONDS - MODEL_TIMEOUT_SECONDS <= 1.0
 
 
 # --- planted instructions and invented values (E-01) -------------------------------------------

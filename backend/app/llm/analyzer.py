@@ -25,7 +25,9 @@ from app.schema import AnalysisResult, Meta
 logger = logging.getLogger("pdf_insight.analysis")
 
 TOTAL_BUDGET_SECONDS = 28.0  # a margin under the 30 s the user waits at most
-MODEL_TIMEOUT_SECONDS = 24.0
+# A long document can take the model up to ~25 s (ADR 0010), so the first attempt may use almost
+# the whole budget; the retry rule below keeps a second attempt from running past it.
+MODEL_TIMEOUT_SECONDS = 27.0
 MIN_RETRY_SECONDS = 12.0
 MAX_ATTEMPTS = 2
 MAX_PROBLEMS = 10
