@@ -50,6 +50,6 @@ Claude pushes only `stage/*` branches. Claude never pushes to `main`, never merg
 
 ## GitHub access
 
-- Claude talks to GitHub through `gh` and `git` over HTTPS, logged in by the developer with a fine-grained personal access token. The token is stored by `gh` outside the repository, is limited to this repository (Contents and Pull requests, read/write) and has a short expiry.
+- Claude talks to GitHub through `gh` and `git` over HTTPS, logged in by the developer with a fine-grained personal access token. The token is stored by `gh` outside the repository, is limited to this repository (Contents and Pull requests, read/write; Workflows, read/write, needed to push files in `.github/workflows/`) and has a short expiry.
 - Claude never reads, prints, stores or asks for the token, and never puts it in a remote URL, file or chat. If auth fails or the token expired, stop and ask the developer to run `gh auth login`.
 - The token cannot limit which branch it writes to. The ban on pushing to `main` is enforced by `.claude/settings.json` and by branch protection on `main`, which the developer sets.
