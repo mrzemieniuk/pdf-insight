@@ -49,3 +49,19 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy .
       - run: uv run pytest
+
+  infra:
+    name: Infra script
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # shellcheck is preinstalled on GitHub-hosted Ubuntu runners.
+      - run: shellcheck infra/setup-gcp.sh
+      - name: Dry run prints the plan and calls no cloud API
+        run: |
+          out="$(PROJECT_ID=demo-project-123 GITHUB_REPOSITORY_ID=1 infra/setup-gcp.sh --dry-run 2>&1)"
+          echo "$out"
+          for expected in roles/aiplatform.user roles/run.admin roles/iam.workloadIdentityUser \
+            disableCache "refs/heads/main" "repository_id"; do
+            echo "$out" | grep -q -- "$expected" || { echo "missing in plan: $expected"; exit 1; }
+          done
