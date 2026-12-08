@@ -10,7 +10,7 @@ F-10 (COULD) chce odczytu PDF-ów bez warstwy tekstowej. W testowym dokumencie j
 ## Rozważone podejścia
 
 1. **Obraz strony do Gemini** (wywołanie multimodalne). Prosto, dobra jakość, ale obraz strony opuszcza przeglądarkę, więc zmienia się przepływ danych i informacja o prywatności, rośnie rozmiar żądania, a w budżecie 28 s dochodzi drugie wywołanie modelu.
-2. **OCR w przeglądarce (tesseract.js).** Obraz zostaje w przeglądarce, backend dostaje zwykły tekst (cała weryfikacja kwot i dat działa tak samo), brak kosztu modelu za OCR. Cena: pobranie około 10 MB przy pierwszym skanie i czas na urządzeniu użytkownika.
+2. **OCR w przeglądarce (tesseract.js).** Obraz zostaje w przeglądarce, backend dostaje zwykły tekst (cała weryfikacja kwot i dat działa tak samo), brak kosztu modelu za OCR. Cena: pobranie około 7 MB przy pierwszym skanie i czas na urządzeniu użytkownika.
 
 Wybrane jest 2, bo zachowuje obietnicę z ADR 0003 i nie wymaga zmiany architektury backendu.
 
@@ -25,7 +25,7 @@ Wybrane jest 2, bo zachowuje obietnicę z ADR 0003 i nie wymaga zmiany architekt
 - Wersja 7 wybiera rdzeń według możliwości przeglądarki (relaxed SIMD, SIMD albo zwykły), więc kopiowane są trzy zbudowania „LSTM” (po około 3,9 MB, pobierane jest jedno). Starego silnika (Legacy) nie dołączamy: `oem` to `LSTM_ONLY`.
 - Biblioteka ma skrypt `postinstall` (`opencollective-postinstall`, komunikat o finansowaniu). npm zgłosił go jako niezatwierdzony (`allowScripts`) i go nie uruchomił; nie jest nam potrzebny.
 
-**Pobranie przy pierwszym skanie:** worker 0,1 MB, rdzeń około 3,9 MB, modele 5,6 MB, razem około 10 MB, ładowane leniwie tylko wtedy, gdy dokument ma strony bez tekstu. Rozmiar `dist` rośnie o około 20 MB (wszystkie trzy rdzenie), ale użytkownik pobiera jeden.
+**Pobranie przy pierwszym skanie** (zmierzone na wdrożonej stronie): worker 34 KB, rdzeń około 1,5 MB, modele 2,6 MB i 3,0 MB, razem **około 7,1 MB**, ładowane leniwie tylko wtedy, gdy dokument ma strony bez tekstu. Pliki są mniejsze, niż wynikałoby z rozmiaru w pakietach (worker 109 KB, rdzeń 3,9 MB), bo GitHub Pages wysyła JavaScript skompresowany (`content-encoding: gzip`), a pliki modeli `.gz` oddaje jako surowy gzip (`content-type: application/gzip`, bez `content-encoding`), czyli tak, jak oczekuje biblioteka. Rozmiar `dist` rośnie o około 17 MB (wszystkie trzy rdzenie), ale użytkownik pobiera jeden.
 
 ## Decyzja
 
@@ -60,4 +60,4 @@ Oczekiwanie E-02 z `docs/PLAN.md` (abonament 13 100 zł od 2027-04-01, 135 użyt
 - Języki to polski i angielski. Skan w innym języku będzie czytany gorzej; dodanie języka to kolejny pakiet danych i kilka MB więcej do pobrania.
 - Układ wielokolumnowy i tabele: kolejność tekstu wynika z analizy układu tesseract i może się przeplatać (jak w ADR 0008 dla warstwy tekstowej).
 - Wpływu znacznika OCR w prompcie na zachowanie modelu nie mierzyłem evalami (zestaw z ADR 0012 nie ma stron z OCR). Weryfikacja kwot względem tekstu z OCR nie wykryje błędu rozpoznania, bo model i weryfikator widzą ten sam tekst; od tego jest ostrzeżenie `OCR_USED`.
-- Czas pobrania ~10 MB na produkcji zmierzę po wdrożeniu (Etap 8b, dokumenty).
+- Czas pobrania na produkcji: moduł ściągnął się w około 1,4 s na łączu, z którego mierzyłem (skan wygenerowany na żywej stronie: 0,5 s OCR, 6,6 s od wyboru pliku do wyniku). Na wolnym łączu mobilnym 7 MB potrwa wielokrotnie dłużej; nie mierzyłem tego.
