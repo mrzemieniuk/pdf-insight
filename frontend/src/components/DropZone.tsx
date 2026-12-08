@@ -52,7 +52,9 @@ export default function DropZone({ onFile }: Props) {
         />
         <span className="dropzone-title">Przeciągnij plik PDF tutaj</span>
         <span className="dropzone-action">lub wybierz go z dysku</span>
-        <span className="muted">Tylko PDF z warstwą tekstową, do {MAX_FILE_MB} MB.</span>
+        <span className="muted">
+          Plik PDF do {MAX_FILE_MB} MB. Skany są rozpoznawane (do 5 stron).
+        </span>
       </label>
       <p className="notice">
         Plik PDF nie opuszcza Twojej przeglądarki, ale{' '}
