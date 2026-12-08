@@ -1,0 +1,39 @@
+# PDF Insight
+
+Aplikacja webowa, która wczytuje PDF, tworzy krótkie podsumowanie i zamienia treść w uporządkowane dane JSON.
+
+**Demo:** https://mrzemieniuk.github.io/pdf-insight/
+
+> Status: w trakcie realizacji. Plan i postęp: [docs/PLAN.md](docs/PLAN.md).
+
+## Jak to działa
+
+1. Wgrywasz PDF (do 10 MB).
+2. Przeglądarka wyciąga tekst ze stron. Sam plik PDF zostaje w przeglądarce; do AI trafia wyciągnięty tekst.
+3. Tekst trafia do backendu na Cloud Run, który prosi Gemini (Vertex AI) o podsumowanie i dane w ustalonym schemacie.
+4. Wynik jest sprawdzany względem schematu i tekstu źródłowego, a potem wyświetlany. Możesz pobrać JSON.
+
+## Architektura
+
+Szczegóły: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Decyzje: [docs/adr/](docs/adr/).
+
+- Frontend: React, Vite, TypeScript, pdf.js, Zod. GitHub Pages.
+- Backend: Python, FastAPI, Pydantic, Google Gen AI SDK. Cloud Run.
+- Model: Gemini przez Vertex AI, uwierzytelnienie kontem usługi. W projekcie nie ma klucza API.
+
+## Uruchomienie lokalne
+
+Uzupełniane w kolejnych etapach.
+
+## Zmienne środowiskowe
+
+Wzory: [frontend/.env.example](frontend/.env.example), [backend/.env.example](backend/.env.example).
+
+## Znane ograniczenia
+
+- Tekst dokumentu trafia do Gemini w Vertex AI. Google może logować prompty w celu wykrywania nadużyć (ADR 0002).
+- Pozostałe ograniczenia uzupełniane w kolejnych etapach.
+
+## Praca z AI
+
+[AI_LOG.md](AI_LOG.md) i [CLAUDE.md](CLAUDE.md).

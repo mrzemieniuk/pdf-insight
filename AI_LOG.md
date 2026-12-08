@@ -1,0 +1,51 @@
+# AI_LOG
+
+Jak powstawał ten projekt i jaką rolę grało w nim AI.
+
+## Narzędzia
+
+- **Claude Code (Anthropic)** w aplikacji desktopowej Claude (zakładka Code), model Claude Sonnet 5.5. Agent działa bezpośrednio w lokalnym repozytorium: czyta i edytuje pliki, uruchamia lint, typy i testy, robi commity i otwiera PR-y. Planowanie, dokumentacja, kod, testy, przegląd wyników.
+- **Mechanizmy Claude Code użyte w projekcie:** pliki `CLAUDE.md` (główny, `frontend/`, `backend/`) jako stała instrukcja, skille `/verify` i `/close-stage` w `.claude/skills/`, uprawnienia i zakazy w `.claude/settings.json`.
+- **Gemini przez Vertex AI**: model w samej aplikacji (analiza dokumentów).
+
+## Sposób pracy
+
+Praca w etapach z bramką akceptacji (opis w `CLAUDE.md`). Decyzje, review, akceptacja i merge należą do programisty. Claude przygotowuje i wykonuje pracę w uzgodnionym zakresie.
+
+| Krok | Claude | Programista |
+|---|---|---|
+| 1. Zakres etapu | proponuje zakres | akceptuje, zmienia lub odrzuca |
+| 2. Realizacja | pracuje na branchu `stage/<n>-<nazwa>`, uruchamia lint, typy i testy | odpowiada na pytania, podejmuje decyzje |
+| 3. Pull request | commituje, pushuje branch etapu, otwiera PR z opisem i sposobem weryfikacji | — |
+| 4. Code review | poprawia uwagi w nowych commitach i odpowiada w wątkach | robi review na GitHubie, zgłasza uwagi |
+| 5. Merge | — | zatwierdza PR i robi merge do `main` |
+| Uprawnienia | nie pushuje do `main`, nie merguje, nie zmienia ustawień repo ani GCP | ustawia repo (Pages, ochrona `main`, zmienne i sekrety), uruchamia skrypty infrastruktury |
+
+Kontekst dla AI jest w repozytorium, nie w mojej głowie: `CLAUDE.md` (zasady i workflow), `docs/BRIEF.md` (wymagania), `docs/PLAN.md` (etapy i status), `docs/adr/` (decyzje). Każda nowa sesja zaczyna od tych plików.
+
+Twarde reguły z `CLAUDE.md` są też egzekwowane narzędziami (ESLint, mypy, testy w CI, `.claude/settings.json`), bo instrukcje dla modelu to kontekst, a nie gwarancja.
+
+## Kluczowe prompty
+
+1. **Start.** Brief i testowy PDF w załącznikach: „Na początek przygotujmy plan działania.” Efekt: plan etapów i lista pułapek w testowym PDF-ie.
+2. **Zmiana architektury.** „zrobiłbym backend na GCP w Python” Efekt: odejście od pierwszej propozycji Claude (Cloudflare Worker + darmowy Gemini API) na rzecz Cloud Run i Vertex AI bez klucza API (ADR 0001, 0002).
+3. **Workflow.** Dwa prompty, które razem ustaliły sposób pracy: „przed każdym etapem ustalamy, co będziesz robił, ja to akceptuję, a po twoim zrobieniu, ja to sprawdzam i akceptuję commit i jedziemy następny przebieg” oraz „czy lepszym byłoby gdybyś to ty pushował, a ja robił code review na GitHub”. Efekt: etapy z bramką akceptacji; Claude pushuje tylko branche `stage/*` i otwiera PR-y, a review, akceptacja i merge do `main` zostają po stronie programisty (sekcja Workflow w `CLAUDE.md`, tabela wyżej).
+
+## Gdzie AI się pomyliło i jak to poprawiłem
+
+| Etap | Co poszło źle | Jak wykryłem | Poprawka |
+|---|---|---|---|
+| 0 | ADR 0001 podawał, że Python 3.14 ma status bugfix do 2030-10 | Przegląd stage-0 z porównaniem do devguide.python.org i PEP 745 | Bugfix do 2027-10, bezpieczeństwo i koniec życia 2030-10 |
+| 0 | Skill `/verify` skanował sekrety tylko przez `git diff`, więc pomijał nowe pliki i zacommitowane zmiany | Przegląd stage-0 przed pierwszym commitem | Skan obejmuje `git diff HEAD`, pliki nieśledzone i `git diff main...HEAD`; gitleaks w CI od Etapu 1 |
+| 0 | Walidacja uploadu wymagała MIME `application/pdf`, który przy drag & drop bywa pusty | Przegląd stage-0 | Rozstrzyga nagłówek `%PDF` w pierwszym 1 KB, MIME i rozszerzenie to tylko podpowiedź |
+
+## Dziennik etapów
+
+### Etap 0: Fundamenty (2026-12-08)
+
+- Claude przeczytał brief i testowy PDF, łącznie ze stroną 11 (skan), i wypisał pułapki z numerami stron. Lista trafiła do `docs/PLAN.md` jako przypadki E-01…E-12.
+- Decyzje: backend Python na Cloud Run, Gemini przez Vertex AI z ADC, ekstrakcja w przeglądarce, schemat w Pydantic i Zod z testami kontraktowymi, wielowarstwowa obrona przed prompt injection.
+- Claude sprawdził w oficjalnej dokumentacji: limity i cennik Cloud Run, uwierzytelnianie Vertex AI przez ADC, warunki przetwarzania danych w Vertex AI, Workload Identity Federation dla GitHub Actions, ładowanie zagnieżdżonych `CLAUDE.md` i składnię uprawnień w `.claude/settings.json`. Źródła są w ADR-ach.
+- Wersje sprawdzone w rejestrach npm i PyPI (2026-12-08): React 19.3, Vite 8, Zod 4, Python 3.14. Najnowszy TypeScript to 7.0, ale typescript-eslint deklaruje wsparcie tylko dla TS < 6.1, więc zostajemy przy TS 6.0.
+- Przegląd całości przed pierwszym commitem (zgodność z briefem i testowym PDF-em, wersje w rejestrach, spójność dokumentów, uprawnienia) wykrył poprawki z tabeli powyżej oraz: odstępstwo od „darmowych limitów API” zapisane w ADR 0002, otwartą kwestię lokalizacji Vertex AI, ujednolicenie „sekret” zamiast „zmienna” dla identyfikatorów GCP, zaostrzone uprawnienia w `.claude/settings.json`.
+- Dostęp Claude Code do GitHuba: `gh` i `git` przez HTTPS, zalogowane przeze mnie (`gh auth login`) fine-grained personal access tokenem ograniczonym do tego repozytorium (Contents i Pull requests, odczyt i zapis, krótka ważność). Token jest w pęku kluczy macOS, a Claude go nie widzi ani nie przetwarza. Wybrałem HTTPS, bo token nie działa z kluczem SSH. Zasady zapisane w `CLAUDE.md` (sekcja GitHub access). Token nie ogranicza gałęzi, więc zakaz pushu do `main` wymaga ochrony gałęzi po stronie GitHuba.
