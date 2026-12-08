@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     max_text_chars: Annotated[int, Field(gt=0)]
     max_pages: Annotated[int, Field(gt=0)]
     rate_limit_per_minute: Annotated[int, Field(gt=0)]
+    # Gemini on Google Cloud (Vertex AI). Auth is by Application Default Credentials only.
+    google_cloud_project: Annotated[str, Field(pattern=r"^[a-z][a-z0-9\-]{4,28}[a-z0-9]$")]
+    google_cloud_location: Annotated[str, Field(pattern=r"^[a-z0-9\-]{2,30}$")]
+    gemini_model: Annotated[str, Field(pattern=r"^gemini-[a-z0-9.\-]+$")]
 
     @field_validator("allowed_origins", mode="before")
     @classmethod

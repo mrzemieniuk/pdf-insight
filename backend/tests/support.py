@@ -15,6 +15,9 @@ def make_settings(**overrides: Any) -> Settings:
         "max_text_chars": 1_000,
         "max_pages": 5,
         "rate_limit_per_minute": 1_000,
+        "google_cloud_project": "demo-project-123",
+        "google_cloud_location": "eu",
+        "gemini_model": "gemini-3.5-flash",
     }
     values.update(overrides)
     return Settings(_env_file=None, **values)
