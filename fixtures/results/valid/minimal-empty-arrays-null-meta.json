@@ -1,0 +1,25 @@
+{
+  "document": {
+    "fileName": "skan.pdf",
+    "pages": 1,
+    "language": "pl",
+    "type": "inne",
+    "title": null,
+    "date": null
+  },
+  "summary": "Dokument zawiera niewiele informacji.",
+  "keyPoints": [
+    "Brak tytułu",
+    "Brak daty",
+    "Brak kwot"
+  ],
+  "entities": {
+    "organizations": [],
+    "people": []
+  },
+  "amounts": [],
+  "dates": [],
+  "keywords": [],
+  "warnings": [],
+  "meta": null
+}

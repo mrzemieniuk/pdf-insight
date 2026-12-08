@@ -38,6 +38,7 @@ Twarde reguły z `CLAUDE.md` są też egzekwowane narzędziami (ESLint, mypy, te
 | 0 | ADR 0001 podawał, że Python 3.14 ma status bugfix do 2030-10 | Przegląd stage-0 z porównaniem do devguide.python.org i PEP 745 | Bugfix do 2027-10, bezpieczeństwo i koniec życia 2030-10 |
 | 0 | Skill `/verify` skanował sekrety tylko przez `git diff`, więc pomijał nowe pliki i zacommitowane zmiany | Przegląd stage-0 przed pierwszym commitem | Skan obejmuje `git diff HEAD`, pliki nieśledzone i `git diff main...HEAD`; gitleaks w CI od Etapu 1 |
 | 0 | Walidacja uploadu wymagała MIME `application/pdf`, który przy drag & drop bywa pusty | Przegląd stage-0 | Rozstrzyga nagłówek `%PDF` w pierwszym 1 KB, MIME i rozszerzenie to tylko podpowiedź |
+| 2 | Pierwsza wersja schematu Zod liczyła długość tekstu w jednostkach UTF-16, a Pydantic w punktach kodowych | Analiza różnic JavaScriptu i Pythona przy pisaniu schematu, potem fixture z emoji | Zod liczy punkty kodowe; fixture `boundary-values.json` pilnuje zgodności |
 
 ## Dziennik etapów
 
@@ -58,3 +59,13 @@ Twarde reguły z `CLAUDE.md` są też egzekwowane narzędziami (ESLint, mypy, te
 - Vitest z jsdom i jeden test dymny, bo `vitest run` bez testów kończy się błędem.
 - Workflow: `ci.yml` (job `Frontend`: lint › typecheck › test › build), `secret-scan.yml` (job `Secret scan`, gitleaks na pełnej historii checkoutu) i `deploy.yml` (te same kroki, potem Pages). Wersje akcji z rejestru wydań: checkout v7, setup-node v7, upload-pages-artifact v5, deploy-pages v5, gitleaks-action v3. Uprawnienia `pages: write` i `id-token: write` oraz środowisko `github-pages` według README `actions/deploy-pages`. gitleaks-action nie wymaga licencji na koncie osobistym (README akcji).
 - Sprawdzone lokalnie: lint, typecheck, test, build. Niesprawdzone do czasu PR-a: działanie workflow na GitHubie i deploy na Pages.
+- Wynik: CI zielone na PR, deploy sprawdzony na produkcji (HTTP 200 dla strony, JS, CSS i favicony pod `/pdf-insight/`).
+
+### Etap 2: Schemat i testy kontraktowe (2026-12-08)
+
+- Plan i `ARCHITECTURE.md` sprzeczały się w sprawie liczby zdań podsumowania (odrzucenie w schemacie kontra ostrzeżenie). Liczenie zdań identycznie w Pythonie i TypeScripcie jest kruche („sp. z o.o.”, „nr 14/2026”), więc schemat wymusza tylko to, co jednoznaczne, a liczba zdań zostaje ostrzeżeniem `SUMMARY_LENGTH` w Etapie 3. Zmiana opisana w `docs/PLAN.md`.
+- Reguły pól spisane w `docs/ARCHITECTURE.md` przed kodem; oba schematy je realizują.
+- Przykład z briefu ma jeden punkt w `keyPoints`, co przeczy regule 3–7 z tego samego briefu. Traktuję go jako ilustrację: fixture `brief-shape-no-warnings-no-meta.json` ma ten sam kształt z trzema punktami.
+- Różnice JavaScript i Python, które musiały zniknąć, żeby oba schematy zachowywały się tak samo: Pydantic domyślnie konwertuje typy (`"12"` na `12`), więc modele są w trybie `strict`; `\d` w Pythonie obejmuje cyfry Unicode, a `$` dopuszcza końcowy znak nowej linii, więc wyrażenia używają `[0-9]` i `fullmatch` (testy z cyframi arabskimi i `\n`); długość tekstu liczona w punktach kodowych w obu językach.
+- Fixtures generowane skryptem z jednej bazy: 6 poprawnych i 52 błędne pliki, każdy błędny różni się od pełnego wyniku dokładnie jednym defektem (sprawdziłem, że żaden nie jest identyczny z bazą). Oba zestawy czytają te same katalogi: Vitest 88 testów, pytest 89.
+- `astral-sh/setup-uv` nie ma tagu głównej wersji, więc job `Backend` przypina akcję do SHA wydania v10.4.2 (zalecenie z README akcji).
