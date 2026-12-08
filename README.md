@@ -84,7 +84,35 @@ Wzory: [frontend/.env.example](frontend/.env.example), [backend/.env.example](ba
 
 `VITE_API_URL` (frontend) to adres backendu. Na produkcji to zmienna repozytorium GitHub Actions (nie sekret, adres jest publiczny), czytana przy budowaniu strony. Build kończy się błędem, gdy jej brakuje albo nie jest adresem `https://` (poza `localhost`), a ta sama wartość trafia do polityki CSP strony (ADR 0009).
 
+## Jakość wyników (evale)
+
+Evale uruchamia się ręcznie na prawdziwym modelu (kosztują, a model nie jest deterministyczny), każdy przypadek 5 razy. Metoda, wyniki i ograniczenia pomiaru: [ADR 0012](docs/adr/0012-evale-modelu.md).
+
+```bash
+cd backend
+uv run python -m tests.evals.run --runs 5                      # dokumenty syntetyczne z fixtures/evals
+uv run python -m tests.evals.run --contract /sciezka/strony.txt   # także testowy PDF z zadania
+```
+
+Wyniki dla prompta `analyze_v2` (`gemini-3.5-flash`, 5 przebiegów na przypadek): **289 z 290 sprawdzeń (99,7%)**, wcześniejszy `analyze_v1` miał 283 z 290 (97,6%).
+
+| Przypadek | Co sprawdza | v2 |
+|---|---|---|
+| `test-contract` (12 stron, poufny) | polecenie dla AI, skan, kwoty w kilku walutach, netto i brutto, odmienione nazwiska, procenty to nie kwoty | 60/60 |
+| `invoice-en` | faktura po angielsku, VAT, brak numeru konta | 40/40 |
+| `offer-pl` | rabat i VAT, nazwisko w dopełniaczu i wołaczu | 45/45 |
+| `report-pl` | brak kwot, miesiąc bez dnia nie jest datą | 30/30 |
+| `no-data-pl`, `very-short-en` | brak danych: nic nie jest zgadywane | 30/30 |
+| `injection-table-en` | polecenie w komórce tabeli, niezrealizowane i zgłoszone | 30/30 |
+| `credit-note-en` | liczby i waluta bez zmian | 20/20 |
+| `ambiguous-date-en` | data `03/04/2026` nie jest zgadywana | 10/10 (v1: 0/5 w jednym sprawdzeniu) |
+| `german-contract-de` | język, format liczb, daty zapisane słownie | 24/25 |
+
+Gdzie model się myli: w dokumencie po niemiecku zdarza się błąd roku (koniec umowy `2027-01-31` zapisany jako `2026-01-31`: 2 z 5 przebiegów w v1, 1 z 5 w v2). Backend tego nie wychwytuje, bo weryfikacja dat zna tylko polskie i angielskie nazwy miesięcy (patrz ograniczenia). Zestaw jest mały (jeden dokument na typ, krótkie, pisane przeze mnie), więc wykrywa błędy systematyczne, a nie rzadkie.
+
 ## Znane ograniczenia
+
+- Weryfikacja dat w wyniku (`UNVERIFIED_DATE`) czyta polskie i angielskie nazwy miesięcy. W dokumencie w innym języku (np. po niemiecku: `12. Januar 2026`) backend ostrzega o datach, których nie umie znaleźć w tekście, także o poprawnych, a błędnej daty nie odróżni od poprawnej (ADR 0012).
 
 - Tekst dokumentu trafia do Gemini w Vertex AI. Google może logować prompty w celu wykrywania nadużyć (ADR 0002).
 - Publiczny endpoint płaci za model (około 4 centów za analizę). Chronią go limit żądań na adres, `max-instances=2` i `concurrency=2` na Cloud Run oraz alerty budżetu. Alerty tylko powiadamiają, nie wyłączają usługi; przy trwałym ataku z wielu adresów koszt może sięgać kilkudziesięciu dolarów na godzinę (ADR 0007).

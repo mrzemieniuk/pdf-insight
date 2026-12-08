@@ -55,6 +55,8 @@ Twarde reguły z `CLAUDE.md` są też egzekwowane narzędziami (ESLint, mypy, te
 | 6 | Commit klienta API zrobiłem mimo błędu lintu: `npm run lint \| tail && git commit` zwraca kod wyjścia `tail`, więc potok ukrył porażkę | Przeczytałem wynik lintu po commicie | `fixup` i `rebase --autosquash` przed publikacją, a sprawdzanie kodu wyjścia bez potoku |
 | 6 | Napisałem niedokończony test „ignoruje wynik pliku, który nie jest już wybrany”: po wyborze pliku interfejs ukrywa strefę wgrywania, więc taka sytuacja nie występuje w tym ekranie | Przegląd własnego testu przed commitem | Test usunięty. Ochrona przed starym wynikiem została w hooku (`generation`), ale nie udaję, że ekran ją testuje |
 | 7a | W propozycji etapu oszacowałem, że map → reduce zmieści się w około 18 s (10 s fragmenty plus 8 s łączenie), czyli że dzielenie pomoże przy długich dokumentach. Pomiar pokazał, że szacunek pomijał rozrzut: pojedyncze wywołanie ma 11–25 s niezależnie od długości wejścia, a dwa etapy po sobie z takim ogonem są wolniejsze od jednego | Pomiar na prawdziwym modelu przed implementacją (11 wywołań na 11–132 stronach) | Zostaje jedno wywołanie, limit pojedynczego wywołania 27 s zamiast 24 s, a F-08 spełnione co do celu, nie co do litery (ADR 0010) |
+| 7c | Eval „brak tytułu” dla dokumentu bez danych dał 0/5, ale model miał rację: pierwsza linia mojego dokumentu testowego była nagłówkiem, czyli tytułem. Zły wzorzec odpowiedzi był w teście, nie w modelu | Przeczytałem wyniki przebiegów zamiast poprzestać na liczbie (tytuł identyczny we wszystkich 5) | Nagłówek usunięty z dokumentu, przypadek powtórzony: 5/5 |
+| 7c | Zakładałem, że backend zweryfikuje daty w dokumencie po niemiecku, więc „dobry wynik” w teście zawierał je jako potwierdzone | Własny test: wartości z dobrego wyniku są wyszukiwane w tekście matcherami backendu, a niemieckie `12. Januar 2026` się nie znalazło | Sprawdzenie „wartości znalezione w tekście” usunięte z tego przypadku, luka opisana w ADR 0012 i README (backend zna tylko polskie i angielskie miesiące) |
 
 ## Dziennik etapów
 
@@ -155,4 +157,14 @@ Twarde reguły z `CLAUDE.md` są też egzekwowane narzędziami (ESLint, mypy, te
 - Sprawdzone: 236 testów frontendu (w tym `axe-core` z historią i otwartym potwierdzeniem, tekst z magazynu renderowany jako tekst). W przeglądarce na buildzie produkcyjnym (historia wczytana z pliku w `dist`, bo CSP blokuje skrypty inline): wpis przeżywa odświeżenie, otwiera się bez żadnego żądania do API, usuwanie i czyszczenie działają, przy 360 px brak przewijania w poziomie, a długa nazwa się zawija.
 - `Deploy backend` po PR-ze 7a (limit 27 s) przeszedł razem z testem dymnym.
 - **Niesprawdzone:** zapis historii po prawdziwej analizie na produkcji (wymaga merge'u i deployu Pages), zachowanie przy prawdziwie pełnym `localStorage` w przeglądarce (w testach tylko atrapa), tryb prywatny różnych przeglądarek, czytnik ekranu.
+
+### Etap 7c: Evale modelu (2026-12-08)
+
+- Zestaw: 9 fikcyjnych dokumentów (faktura EN, oferta PL z odmienionym nazwiskiem, raport bez kwot, dokument bez danych, dwa zdania, polecenie dla AI w tabeli, umowa po niemiecku, nota kredytowa, niejednoznaczna data) plus testowy PDF z zadania przez `--contract`. Sprawdzenia patrzą tylko na wartości i kody, każdy przypadek jest uruchamiany 5 razy.
+- Najpierw zbudowałem testy samych sprawdzeń (bez modelu): każde jest pokazane jako zawodzące na wyniku łamiącym dokładnie jego regułę, a wartości z dobrych wyników są szukane w tekście dokumentów. Dopiero potem uruchomiłem model. Opis i wyniki w ADR 0012.
+- Pierwszy przebieg `analyze_v1`: 218/230. Po przeczytaniu wyników (nie samych liczb) trzy rozbieżności: niejednoznaczna data `03/04/2026` zgadywana w 5 z 5 przebiegów (błąd systematyczny), błąd roku w umowie niemieckiej w 2 z 5 (przypadkowy, backend go nie wychwytuje), i mój własny błąd w dokumencie testowym (tabela wyżej).
+- Jedna iteracja promptu zgodnie z zakresem: `analyze_v2` dodaje regułę dla dat z ukośnikami (obie liczby do 12). Pomiar na tych samych danych przed i po: 283/290 → 289/290, `ambiguous-date-en` 0/5 → 5/5, testowy PDF 60/60 w obu wersjach. Test w CI pilnuje, że reguła jest w prompcie.
+- Uczciwie o ograniczeniach: v2 sprawdzony na danych, na których wykryto problem, więc to nie niezależna walidacja; 5 przebiegów to mało (5/5 znaczy przy 95% ufności tylko około 55%); dokumenty są krótkie i pisane przeze mnie.
+- Sprawdzone: 481 testów backendu, ruff, mypy; frontend bez zmian. Test frontendu na testowym PDF-ie (E-09, E-10): 6 z 6.
+- **Niesprawdzone:** drugi model, inne niejednoznaczne zapisy dat, długie dokumenty i skany w evalach, jakość podsumowań (oceniamy wartości, nie styl).
 
