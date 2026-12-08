@@ -33,6 +33,13 @@ npm run dev
 
 Aplikacja działa pod `http://localhost:5173/pdf-insight/`. Pozostałe komendy: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run preview`.
 
+Test odczytu na prawdziwym dokumencie (plik zostaje poza repozytorium; bez zmiennej test jest pomijany):
+
+```bash
+cd frontend
+PDF_INSIGHT_SAMPLE=/sciezka/do/Test_PDF_Insight_umowa_14-2026.pdf npm test
+```
+
 Backend (wymagany [uv](https://docs.astral.sh/uv/); Python 3.14 pobierze się sam):
 
 ```bash
@@ -80,6 +87,8 @@ Wzory: [frontend/.env.example](frontend/.env.example), [backend/.env.example](ba
 - Tekst dokumentu trafia do Gemini w Vertex AI. Google może logować prompty w celu wykrywania nadużyć (ADR 0002).
 - Publiczny endpoint płaci za model (około 4 centów za analizę). Chronią go limit żądań na adres, `max-instances=2` i `concurrency=2` na Cloud Run oraz alerty budżetu. Alerty tylko powiadamiają, nie wyłączają usługi; przy trwałym ataku z wielu adresów koszt może sięgać kilkudziesięciu dolarów na godzinę (ADR 0007).
 - Limit żądań działa w pamięci instancji, więc jest przybliżony.
+- Odczyt tekstu z PDF działa w przeglądarce (pdf.js) i opiera się na kolejności, w jakiej plik zapisuje tekst. Gdy PDF zapisuje dwie kolumny wiersz po wierszu, a nie kolumna po kolumnie, tekst kolumn się przeplata. Czyszczenie nagłówków, stopek i przypisów to heurystyki sprawdzone na testowym dokumencie i PDF-ach generowanych w testach, nie na dowolnych układach (ADR 0008).
+- Skany (PDF bez warstwy tekstowej) dają puste strony, które backend zgłasza ostrzeżeniem. OCR jest planowany na koniec (F-10). PDF chroniony hasłem jest odrzucany z komunikatem.
 - Pozostałe ograniczenia uzupełniane w kolejnych etapach.
 
 ## Praca z AI
