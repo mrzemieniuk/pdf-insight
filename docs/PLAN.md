@@ -115,7 +115,7 @@ Kryteria: Definition of Done z briefu spełnione na produkcji.
 
 Zmergowany jako PR #11. Sprawdzone na produkcji (Pages i Cloud Run): dokument z 2 stronami w 3,3 s, dokument ze 130 stronami w 9,6 s, bez błędów w konsoli, CSP z adresem API.
 
-### Etap 7: SHOULD i evale 🔄
+### Etap 7: SHOULD i evale ✅
 
 Etap podzielony na trzy PR-y.
 
@@ -141,7 +141,7 @@ Kryteria: wpis przeżywa odświeżenie strony i otwiera się bez połączenia z 
 
 Zmergowany jako PR #13; zapis, odświeżenie i otwarcie bez żądania do API sprawdzone na produkcji.
 
-#### Etap 7c: evale i raport 🔄
+#### Etap 7c: evale i raport ✅
 
 Decyzje i wyniki: ADR 0012.
 
@@ -152,14 +152,34 @@ Decyzje i wyniki: ADR 0012.
 
 Kryteria: evale przechodzą lub odchylenia są opisane.
 
-### Etap 8: Oddanie ⬜
+Zmergowany jako PR #14. `analyze_v2` sprawdzony na produkcji po deployu (`promptVersion`, niejednoznaczna data nie jest zgadywana).
 
-- F-10 (OCR) przez obraz strony wysyłany do Gemini, jeśli zostanie czas
-- README: link do demo, zrzut ekranu, architektura, decyzje, uruchomienie lokalne, zmienne, ograniczenia
-- AI_LOG.md: uzupełnienie i redakcja
-- Przegląd bezpieczeństwa: historia git bez sekretów, zależności, nagłówki
+### Etap 8: Oddanie 🔄
+
+Etap podzielony na trzy PR-y; 8a i 8b zabezpieczają to, co jest oceniane, a OCR jest opcjonalny.
+
+#### Etap 8a: przegląd bezpieczeństwa 🔄
+
+Wyniki: `docs/SECURITY.md`.
+
+- Skan całej historii git (pliki i wzorce), `npm audit`, `uv audit`, przegląd workflowów (przypięcie akcji, uprawnienia, sekrety), ruleset `main`
+- Sprawdzenia wdrożonej usługi przez `curl`: CORS, limity ciała i tekstu, limit żądań z podrobionym `X-Forwarded-For`, `/docs` wyłączone, brak echa treści w błędach
+- Nagłówki `X-Content-Type-Options: nosniff` i `Cache-Control: no-store` na każdej odpowiedzi API (testy)
+- Dependabot także dla Pythona (`uv`) i obrazu bazowego (`docker`)
+
+Kryteria: każde ryzyko z tabeli ma zabezpieczenie i sprawdzenie, a odchylenia są opisane.
+
+#### Etap 8b: dokumenty oddania ⬜
+
+- README końcowe (demo, zrzut ekranu, architektura, decyzje, uruchomienie, zmienne, ograniczenia, tabela F-01…F-10)
+- `AI_LOG.md`: redakcja pod wymagania briefu, `docs/CODE_TOUR.md` (ścieżka żądania z plikami i uzasadnieniem)
+- Zamknięcie otwartych kwestii, końcowy test akceptacyjny na produkcji
 
 Kryteria: lista „Do przesłania” z briefu kompletna.
+
+#### Etap 8c: F-10 OCR (opcjonalnie) ⬜
+
+- OCR przez obraz strony wysyłany do Gemini, tylko jeśli zostanie czas; zmienia przepływ danych (obraz strony opuszcza przeglądarkę), więc wymaga osobnej decyzji
 
 ## Przypadki testowe z testowego PDF-u
 

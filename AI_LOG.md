@@ -57,6 +57,7 @@ Twarde reguły z `CLAUDE.md` są też egzekwowane narzędziami (ESLint, mypy, te
 | 7a | W propozycji etapu oszacowałem, że map → reduce zmieści się w około 18 s (10 s fragmenty plus 8 s łączenie), czyli że dzielenie pomoże przy długich dokumentach. Pomiar pokazał, że szacunek pomijał rozrzut: pojedyncze wywołanie ma 11–25 s niezależnie od długości wejścia, a dwa etapy po sobie z takim ogonem są wolniejsze od jednego | Pomiar na prawdziwym modelu przed implementacją (11 wywołań na 11–132 stronach) | Zostaje jedno wywołanie, limit pojedynczego wywołania 27 s zamiast 24 s, a F-08 spełnione co do celu, nie co do litery (ADR 0010) |
 | 7c | Eval „brak tytułu” dla dokumentu bez danych dał 0/5, ale model miał rację: pierwsza linia mojego dokumentu testowego była nagłówkiem, czyli tytułem. Zły wzorzec odpowiedzi był w teście, nie w modelu | Przeczytałem wyniki przebiegów zamiast poprzestać na liczbie (tytuł identyczny we wszystkich 5) | Nagłówek usunięty z dokumentu, przypadek powtórzony: 5/5 |
 | 7c | Zakładałem, że backend zweryfikuje daty w dokumencie po niemiecku, więc „dobry wynik” w teście zawierał je jako potwierdzone | Własny test: wartości z dobrego wyniku są wyszukiwane w tekście matcherami backendu, a niemieckie `12. Januar 2026` się nie znalazło | Sprawdzenie „wartości znalezione w tekście” usunięte z tego przypadku, luka opisana w ADR 0012 i README (backend zna tylko polskie i angielskie miesiące) |
+| 8a | Moje wcześniejsze skany przed commitami sprawdzały treść zmian (`git diff`), ale nie metadane commitów. Służbowy adres e-mail w autorze pierwszego commita wyszedł dopiero przy skanie całej historii | Skan wszystkich 94 commitów, w tym nagłówków `git log` | Zgłoszone w `docs/SECURITY.md` (S-13) do decyzji właściciela, bo usunięcie wymaga przepisania historii; skan historii jest teraz częścią przeglądu |
 
 ## Dziennik etapów
 
@@ -167,4 +168,11 @@ Twarde reguły z `CLAUDE.md` są też egzekwowane narzędziami (ESLint, mypy, te
 - Uczciwie o ograniczeniach: v2 sprawdzony na danych, na których wykryto problem, więc to nie niezależna walidacja; 5 przebiegów to mało (5/5 znaczy przy 95% ufności tylko około 55%); dokumenty są krótkie i pisane przeze mnie.
 - Sprawdzone: 481 testów backendu, ruff, mypy; frontend bez zmian. Test frontendu na testowym PDF-ie (E-09, E-10): 6 z 6.
 - **Niesprawdzone:** drugi model, inne niejednoznaczne zapisy dat, długie dokumenty i skany w evalach, jakość podsumowań (oceniamy wartości, nie styl).
+
+### Etap 8a: Przegląd bezpieczeństwa (2026-12-08)
+
+- Zamiast opisywać zabezpieczenia z pamięci, sprawdziłem je: skan całej historii (94 commity, 15 wzorców i nazwy plików), `npm audit`, `uv audit`, przegląd workflowów (0 akcji bez przypięcia po SHA, brak `pull_request_target`), odczyt rulesetu `main` oraz serię `curl` na wdrożoną usługę. Wyniki w `docs/SECURITY.md`.
+- Znaleziska: brak sekretów w historii; dwa braki w konfiguracji (nagłówki `nosniff` i `no-store` nie były ustawiane przez API, a Dependabot nie obejmował Pythona i obrazu), obydwa naprawione w tym PR-ze, z testami zawodzącymi bez poprawki; dwie rzeczy dla właściciela repozytorium (alerty Dependabota wyłączone, e-mail w pierwszym commicie) opisane bez zmiany czegokolwiek w ustawieniach.
+- Z zewnątrz potwierdzone na produkcji: CORS tylko dla dema, 413 dla zbyt dużego ciała i tekstu, limit żądań nie do ominięcia podrobionym `X-Forwarded-For`, `/docs` wyłączone, niepoprawne ciało nie jest odsyłane w odpowiedzi.
+- **Niesprawdzone:** ustawienia w GCP (brak dostępu), skanowanie sekretów w ustawieniach repozytorium (token tego nie odczyta), retencja logów Vertex AI.
 
