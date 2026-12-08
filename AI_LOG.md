@@ -2,6 +2,15 @@
 
 Jak powstawał ten projekt i jaką rolę grało w nim AI.
 
+## Podsumowanie
+
+- **Podział ról.** Claude Code napisał kod, testy, dokumentację i opisy PR-ów. Programista zatwierdzał zakres każdego etapu przed pracą, robił code review i merge na GitHubie, ustawiał repozytorium i GCP oraz podejmował decyzje, które zmieniły kierunek (backend na GCP zamiast Cloudflare Worker, Vertex AI bez klucza, OCR w przeglądarce zamiast obrazów do Gemini, odrzucenie przykładowego PDF-a i przewodnika po kodzie w ostatnim etapie).
+- **Liczby.** 9 etapów (0–8, część podzielona na a, b, c), 16 PR-ów etapów i poprawek (z tym, plus dwa od Dependabota), 13 ADR-ów, 27 pomyłek AI zapisanych w tabeli niżej, testy: backend 496, frontend 275 (plus 6 pominiętych bez poufnego PDF-a), evale na prawdziwym modelu 289 z 290 sprawdzeń (ADR 0012).
+- **Co zadziałało.** Etapy z bramką akceptacji i opisem „jak sprawdzono” w każdym PR-ze. Mierzenie przed budowaniem: pomiar czasu pokazał, że dzielenie długich dokumentów na fragmenty byłoby wolniejsze od jednego wywołania (ADR 0010), a lektura pakietów OCR wychwyciła złą wersję rdzenia i brakujące zbudowanie przed wdrożeniem (ADR 0013). Czytanie wyników, nie samych liczb: „0/5” w evalu okazało się błędem mojego testu. Sprawdzanie na produkcji i w prawdziwej przeglądarce zamiast zakładania (ścieżka `/healthz` zarezerwowana przez Cloud Run, CSP i WebAssembly).
+- **Co poszło źle.** Najwięcej pomyłek AI było na początku (kolejność commitów, zależności między dokumentami) i przy zewnętrznych API, których zachowania zakładałem z pamięci (tabela niżej). Po pierwszym etapie każdy commit jest weryfikowany osobno w czystym worktree.
+- **Końcowy test akceptacyjny na produkcji** (2026-12-08, czysty stan przeglądarki, Definition of Done z briefu): PDF z tekstem od wyboru pliku do wyniku w 4,5 s, skan (OCR w przeglądarce) w 6,0 s, pobrane pliki `.json` identyczne z podglądem i przechodzące walidację schematem backendu (`AnalysisResult.model_validate_json`). Moduł OCR to około 7 MB transferu (pobrał się w około 1,4 s na łączu, z którego mierzyłem).
+- **Czego nie sprawdziłem** (szczegóły w `docs/SECURITY.md` i ADR-ach): ustawienia w GCP (brak dostępu), prawdziwe zdjęcia i skany (próby tylko syntetyczne), słabe urządzenia, czytnik ekranu, drugi model, jakość podsumowań poza sprawdzaniem wartości.
+
 ## Narzędzia
 
 - **Claude Code (Anthropic)** w aplikacji desktopowej Claude (zakładka Code), model Claude Sonnet 5.5. Agent działa bezpośrednio w lokalnym repozytorium: czyta i edytuje pliki, uruchamia lint, typy i testy, robi commity i otwiera PR-y. Planowanie, dokumentacja, kod, testy, przegląd wyników.
@@ -30,6 +39,8 @@ Twarde reguły z `CLAUDE.md` są też egzekwowane narzędziami (ESLint, mypy, te
 1. **Start.** Brief i testowy PDF w załącznikach: „Na początek przygotujmy plan działania.” Efekt: plan etapów i lista pułapek w testowym PDF-ie.
 2. **Zmiana architektury.** „zrobiłbym backend na GCP w Python” Efekt: odejście od pierwszej propozycji Claude (Cloudflare Worker + darmowy Gemini API) na rzecz Cloud Run i Vertex AI bez klucza API (ADR 0001, 0002).
 3. **Workflow.** Dwa prompty, które razem ustaliły sposób pracy: „przed każdym etapem ustalamy, co będziesz robił, ja to akceptuję, a po twoim zrobieniu, ja to sprawdzam i akceptuję commit i jedziemy następny przebieg” oraz „czy lepszym byłoby gdybyś to ty pushował, a ja robił code review na GitHub”. Efekt: etapy z bramką akceptacji; Claude pushuje tylko branche `stage/*` i otwiera PR-y, a review, akceptacja i merge do `main` zostają po stronie programisty (sekcja Workflow w `CLAUDE.md`, tabela wyżej).
+4. **Kolejność ma być logiczna.** „no ale zeby brief summary bylo przed architecture decision i przed stworzeniem folderow? mate, kolejnosc na wszystko musi byc logiczna”. Efekt: przebudowa historii commitów Etapu 0 i zasada, że każdy commit przechodzi lint, typy i testy sam, w czystym worktree (od tej pory sprawdzam tak każdy commit każdego PR-a).
+5. **Zmiana podejścia do OCR.** Na moją propozycję OCR przez obraz strony wysyłany do Gemini odpowiedź brzmiała po prostu „OCR w przeglądarce”. Efekt: ADR 0013, obrazy stron nie opuszczają przeglądarki, backend dostał tylko opcjonalną flagę `ocr`, a cała weryfikacja kwot i dat działa na tekście z OCR bez zmian.
 
 ## Gdzie AI się pomyliło i jak to poprawiłem
 
@@ -61,6 +72,7 @@ Twarde reguły z `CLAUDE.md` są też egzekwowane narzędziami (ESLint, mypy, te
 | 8b | Przypiąłem `tesseract.js-core@6.1.2`, bo tak wskazuje tag `latest` w npm, a `tesseract.js` 7.0.0 wymaga rdzenia `^7.0.0`. npm zainstalował drugą, zagnieżdżoną kopię 7.0.0, więc w `package.json` była niezgodna wersja | Przeczytałem listę `node_modules` i zależności biblioteki zamiast zakładać, że przypięcie wystarczy | Rdzeń przypięty do 7.0.0, nagłówek ADR 0013 opisuje tę pułapkę |
 | 8b | Plan kopiowania plików OCR zakładał dwa zbudowania rdzenia („SIMD” i zwykłe, jak w dokumentacji `docs/local-installation.md`). Kod `getCore.js` wersji 7 wybiera też trzecie, `relaxedsimd`, więc na nowszych przeglądarkach silnik by się nie załadował | Przeczytałem kod wyboru rdzenia w zainstalowanym pakiecie, nie tylko dokumentację | Kopiowane są trzy zbudowania, a test sprawdza ich listę i istnienie plików |
 | 8b | Zakładałem, że WebAssembly wymaga zmiany CSP (`'wasm-unsafe-eval'`) | Sprawdziłem w przeglądarce na buildzie z CSP w `<meta>`: OCR działa bez zmian, bo worker nie podlega polityce z dokumentu | CSP bez zmian, powód i konsekwencja (worker nie jest ograniczony naszą CSP) opisane w ADR 0013 i `docs/SECURITY.md` |
+| 8c | Rozmiar pobrania OCR („około 10 MB”) podałem w ADR i w interfejsie z rozmiarów plików w pakietach, a nie z transferu | Pomiar na wdrożonej stronie: GitHub Pages kompresuje JavaScript, więc transfer to około 7,1 MB | Poprawione w interfejsie, ADR 0013 i README, z opisem różnicy |
 
 ## Dziennik etapów
 
@@ -181,10 +193,18 @@ Twarde reguły z `CLAUDE.md` są też egzekwowane narzędziami (ESLint, mypy, te
 
 ### Etap 8b: OCR w przeglądarce (2026-12-08)
 
-- Zaproponowałem OCR przez obraz strony wysyłany do Gemini, ale programista wybrał OCR w przeglądarce. To lepsza decyzja niż moja propozycja: obraz strony nie opuszcza przeglądarki (spójnie z ADR 0003), backend nie zmienia przepływu danych, a cała weryfikacja kwot i dat działa na tekście z OCR bez zmian. Cena to pobranie około 10 MB i czas na urządzeniu użytkownika.
+- Zaproponowałem OCR przez obraz strony wysyłany do Gemini, ale programista wybrał OCR w przeglądarce. To lepsza decyzja niż moja propozycja: obraz strony nie opuszcza przeglądarki (spójnie z ADR 0003), backend nie zmienia przepływu danych, a cała weryfikacja kwot i dat działa na tekście z OCR bez zmian. Cena to pobranie około 7 MB (zmierzone po wdrożeniu; w pierwszej wersji ADR zakładałem 10 MB z rozmiarów pakietów) i czas na urządzeniu użytkownika.
 - Zanim cokolwiek napisałem, sprawdziłem dokumentację i pakiety: wersje i licencje, rozmiary plików (modele „best_int” 2,6 i 3,0 MB zamiast 8,4 i 10,9 MB), domyślne pobieranie z CDN (do zastąpienia własnymi plikami), kod wyboru rdzenia. Szczegóły w ADR 0013 i trzy pomyłki w tabeli wyżej.
 - Implementacja: orkiestracja z wstrzykiwanym silnikiem (czysta logika, testowana z atrapami), integracja w `extractPdf` (OCR po odczycie tekstu, poza limitem czasu odczytu), wtyczka Vite kopiująca pliki z `node_modules`, backend z opcjonalnym `ocr` i ostrzeżeniem `OCR_USED`.
 - Sprawdzone w przeglądarce na zbudowanej stronie, z lokalnym backendem i prawdziwym modelem: trzy skany syntetyczne (czysty, obrócony z szumem, niska rozdzielczość) dały dokładnie te same kwoty, daty i nazwiska z polskimi znakami w 0,6–2,3 s na stronę; strona 11 testowego PDF-a (aneks) została odczytana w 1,4 s, a w wyniku jest `OCR_USED[11]` zamiast `PAGES_WITHOUT_TEXT[11]`. E-02 spełnione częściowo (kwota i termin tak, osobny wpis daty i liczba użytkowników nie).
 - Testy: 275 frontendu (nowe: orkiestracja, silnik, integracja z prawdziwym pdf.js i atrapą silnika, wtyczka plików, ekrany z OCR, strażnik kodu bez adresów zewnętrznych i bez wysyłania obrazów) i 496 backendu.
 - **Niesprawdzone:** prawdziwe zdjęcia i skany (próby tylko syntetyczne), słabe urządzenia, czas pobrania modułu na produkcji (po wdrożeniu), wpływ znacznika OCR w prompcie na model w evalach (zestaw z ADR 0012 nie ma stron z OCR).
+
+### Etap 8c: Dokumenty oddania (2026-12-08)
+
+- Zakres zmieniony przez programistę przed pracą: bez przykładowego PDF-a w repozytorium i bez `docs/CODE_TOUR.md`. Został test akceptacyjny, README końcowe i to podsumowanie.
+- **Pomiar OCR na produkcji skorygował moją zapowiedź.** W ADR 0013 i w interfejsie napisałem „około 10 MB” z rozmiarów plików w pakietach. Na wdrożonej stronie GitHub Pages wysyła JavaScript skompresowany (rdzeń 3,9 MB leci jako 1,5 MB), a modele `.gz` jako surowy gzip, więc realny transfer to około 7,1 MB. Poprawione w interfejsie, ADR i README.
+- Test akceptacyjny wykonałem na żywej stronie, z wyczyszczonym stanem przeglądarki i dokumentami wygenerowanymi w przeglądarce (tekst na dwóch stronach i skan z polskimi znakami). Pobrany plik porównałem z podglądem w stronie i zwalidowałem schematem Pydantic backendu. Oba pliki przeszły, a skan ma `OCR_USED`.
+- README przepisane pod wymagania briefu: tabela F-01…F-10 z dowodami, tabela zmiennych środowiskowych, tabela ADR-ów, diagram, „Wypróbuj w 30 sekund” i lista kontrolna utrzymania dema dla właściciela (rzeczy w GCP, których nie mogłem sprawdzić).
+- **Niesprawdzone:** zrzut ekranu w README (czeka na PNG od programisty), działanie na urządzeniach innych niż moje, test akceptacyjny nie jest testem „osoby z zewnątrz” (zrobiłem go sam, na dokumentach, które sam wygenerowałem).
 

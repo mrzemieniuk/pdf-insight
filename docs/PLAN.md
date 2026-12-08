@@ -171,7 +171,7 @@ Kryteria: każde ryzyko z tabeli ma zabezpieczenie i sprawdzenie, a odchylenia s
 
 Zmergowany jako PR #15; nagłówki `nosniff` i `no-store` sprawdzone na produkcji.
 
-#### Etap 8b: OCR w przeglądarce (F-10) 🔄
+#### Etap 8b: OCR w przeglądarce (F-10) ✅
 
 Decyzje i wyniki: ADR 0013. Zmiana podejścia względem planu: OCR w przeglądarce (tesseract.js), a nie obraz do Gemini, więc obraz strony nie opuszcza przeglądarki.
 
@@ -182,13 +182,22 @@ Decyzje i wyniki: ADR 0013. Zmiana podejścia względem planu: OCR w przeglądar
 
 Kryteria: skan jest odczytany w przeglądarce, obrazy nie są wysyłane, a wynik ma ostrzeżenie `OCR_USED`.
 
-#### Etap 8c: dokumenty oddania ⬜
+Zmergowany jako PR #17. Sprawdzone na produkcji: skan z polskimi znakami odczytany poprawnie, transfer modułu około 7,1 MB (Pages kompresuje JavaScript), modele `.gz` oddawane jako surowy gzip.
+
+#### Etap 8c: dokumenty oddania 🔄
 
 - README końcowe (demo, zrzut ekranu z PNG od programisty, tabela F-01…F-10, tabela zmiennych, decyzje i diagram)
 - `AI_LOG.md`: podsumowanie na górze, spójność całego pliku; wiersz o OCR w `docs/SECURITY.md`
-- Pomiar pobrania modułu OCR na produkcji, końcowy test akceptacyjny z walidacją pobranego JSON-a schematem Pydantic, zamknięcie otwartych kwestii
+- Pomiar pobrania modułu OCR na produkcji (poprawka „około 7 MB” w interfejsie i ADR), końcowy test akceptacyjny z walidacją pobranego JSON-a schematem Pydantic, zamknięcie otwartych kwestii
+- Zakres zmieniony przez programistę: bez przykładowego PDF-a i bez `CODE_TOUR.md`
 
-Kryteria: lista „Do przesłania” z briefu kompletna.
+Kryteria: lista „Do przesłania” z briefu kompletna (poniżej). Etap będzie ✅ po merge'u i dodaniu zrzutu ekranu z demo do README.
+
+## Do przesłania (z briefu)
+
+- Publiczne repozytorium: https://github.com/mrzemieniuk/pdf-insight
+- Demo na GitHub Pages: https://mrzemieniuk.github.io/pdf-insight/
+- `AI_LOG.md`: [AI_LOG.md](../AI_LOG.md)
 
 ## Przypadki testowe z testowego PDF-u
 
@@ -211,5 +220,9 @@ Plik: `Test_PDF_Insight_umowa_14-2026.pdf` (12 stron, umowa ramowa nr 14/2026).
 
 ## Otwarte kwestie
 
-- Czy testowy PDF może trafić do publicznego repo jako fixture (dokument jest fikcyjny, ale oznaczony jako poufny)?
-- Model Gemini: wybór w Etapie 3 po sprawdzeniu dokumentacji i cennika.
+Rozstrzygnięte:
+
+- Testowy PDF **nie trafia** do repozytorium (jest oznaczony jako poufny). Testy na nim działają tylko po ustawieniu `PDF_INSIGHT_SAMPLE` (frontend) albo przez `--contract` (evale), a repozytorium ma własne, fikcyjne dokumenty w `fixtures/evals/`. W repozytorium nie ma żadnego pliku PDF.
+- Model Gemini: `gemini-3.5-flash`, wybrany po pomiarze (ADR 0006), prompt `analyze_v2` (ADR 0012).
+
+Otwarte po stronie właściciela (z przeglądu bezpieczeństwa, `docs/SECURITY.md`): alerty Dependabota, stan skanowania sekretów, e-mail w pierwszym commicie, PR #16 (Python 3.15 w obrazie).

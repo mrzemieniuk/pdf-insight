@@ -11,7 +11,7 @@ interface Props {
 function extractingText(done: number, total: number, ocr: OcrStatus | undefined): string {
   if (ocr?.phase === 'loading') {
     const percent = Math.round(ocr.progress * 100);
-    return `Pobieram moduł rozpoznawania tekstu (OCR), około 10 MB, tylko przy pierwszym skanie: ${String(percent)}%`;
+    return `Pobieram moduł rozpoznawania tekstu (OCR), około 7 MB, tylko przy pierwszym skanie: ${String(percent)}%`;
   }
   if (ocr?.phase === 'recognizing') {
     const current = Math.min(ocr.done + 1, ocr.total);
