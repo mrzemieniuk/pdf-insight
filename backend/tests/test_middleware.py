@@ -177,6 +177,52 @@ def test_every_response_has_a_unique_request_id(client: TestClient) -> None:
     assert client.get("/nope").headers["x-request-id"]
 
 
+@pytest.mark.parametrize(
+    ("method", "path", "body", "status"),
+    [
+        ("GET", "/health", None, 200),
+        ("GET", "/nope", None, 404),
+        ("GET", URL, None, 405),
+        ("POST", URL, b"{}", 400),
+        ("POST", URL, b'{"fileName":"a.pdf","pages":[{"number":1,"text":""}]}', 422),
+    ],
+)
+def test_every_response_is_not_cacheable_and_not_sniffable(
+    client: TestClient, method: str, path: str, body: bytes | None, status: int
+) -> None:
+    response = client.request(
+        method, path, content=body, headers={"Content-Type": "application/json"}
+    )
+    assert response.status_code == status
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["cache-control"] == "no-store"
+
+
+def test_rejections_before_the_route_carry_the_security_headers_too() -> None:
+    limited = TestClient(create_app(make_settings(rate_limit_per_minute=1), FakeAnalyzer()))
+    limited.post(URL, json=valid_request())
+    too_many = limited.post(URL, json=valid_request())
+    assert too_many.status_code == 429
+    too_big = TestClient(create_app(make_settings(max_body_bytes=10), FakeAnalyzer()))
+    oversized = too_big.post(URL, content=b"x" * 11, headers={"Content-Type": "application/json"})
+    assert oversized.status_code == 413
+    for response in (too_many, oversized):
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["cache-control"] == "no-store"
+
+
+def test_an_unhandled_error_response_carries_the_security_headers_too() -> None:
+    class Broken:
+        async def analyze(self, request: AnalyzeRequest) -> AnalysisResult:
+            raise RuntimeError("boom")
+
+    client = TestClient(create_app(make_settings(), Broken()), raise_server_exceptions=False)
+    response = client.post(URL, json=valid_request())
+    assert response.status_code == 500
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["cache-control"] == "no-store"
+
+
 def test_client_cannot_choose_the_request_id(client: TestClient) -> None:
     response = client.get("/health", headers={"X-Request-ID": "chosen-by-client"})
     assert response.headers["x-request-id"] != "chosen-by-client"
