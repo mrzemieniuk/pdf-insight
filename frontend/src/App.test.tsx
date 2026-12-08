@@ -26,6 +26,9 @@ const EXTRACTED: ExtractionResult = {
   ],
   emptyPages: [2],
   charCount: 16,
+  ocrPages: [],
+  ocrFailedPages: [],
+  ocrSkippedPages: [],
 };
 
 const PDF = new File(['%PDF-1.4'], 'umowa.pdf', { type: 'application/pdf' });
@@ -158,10 +161,105 @@ describe('App', () => {
         pages: [{ number: 1, text: '' }],
         emptyPages: [1],
         charCount: 0,
+        ocrPages: [],
+        ocrFailedPages: [],
+        ocrSkippedPages: [],
       });
       const { container } = render(<App />);
       choose(container);
-      expect(await screen.findByText(/nie ma tekstu, który można odczytać/)).toBeDefined();
+      expect(await screen.findByText(/nie udało się odczytać żadnego tekstu/)).toBeDefined();
+      expect(analyze).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('OCR of scans', () => {
+    const SCANNED: ExtractionResult = {
+      pages: [
+        { number: 1, text: 'Pierwsza strona.' },
+        { number: 2, text: 'Abonament 13 100 zł' },
+      ],
+      emptyPages: [],
+      charCount: 35,
+      ocrPages: [2],
+      ocrFailedPages: [],
+      ocrSkippedPages: [],
+    };
+
+    it('asks for OCR and tells the user that the images stay in the browser', () => {
+      render(<App />);
+      expect(screen.getByText(/rozpoznawane w Twojej przeglądarce \(OCR\)/)).toBeDefined();
+      expect(screen.getByText(/ich obrazy nie są nigdzie wysyłane/)).toBeDefined();
+    });
+
+    it('passes the OCR option to the extraction', async () => {
+      extract.mockResolvedValue(SCANNED);
+      const { container } = render(<App />);
+      choose(container);
+      await screen.findByRole('heading', { name: /Umowa ramowa/ });
+      expect(extract.mock.calls[0]?.[1]?.ocr).toBeDefined();
+    });
+
+    it('shows the download of the OCR module, then the page being read', async () => {
+      let finish: (result: ExtractionResult) => void = () => undefined;
+      extract.mockImplementation((_file, options) => {
+        options?.onProgress?.(3, 3);
+        options?.ocr?.onStatus?.({ phase: 'loading', progress: 0.5 });
+        return new Promise((resolve) => (finish = resolve));
+      });
+      const { container } = render(<App />);
+      choose(container);
+      expect(await screen.findByText(/Pobieram moduł rozpoznawania tekstu \(OCR\)/)).toBeDefined();
+      expect(screen.getByText(/50%/)).toBeDefined();
+      expect(await accessibilityViolations(container)).toEqual([]);
+
+      act(() => {
+        extract.mock.calls[0]?.[1]?.ocr?.onStatus?.({ phase: 'recognizing', done: 0, total: 2 });
+      });
+      expect(
+        await screen.findByText(/Rozpoznaję tekst na skanowanych stronach \(OCR\): 1 z 2/),
+      ).toBeDefined();
+      await act(async () => {
+        finish(SCANNED);
+        await Promise.resolve();
+      });
+      await screen.findByRole('heading', { name: /Umowa ramowa/ });
+    });
+
+    it('marks only the pages read by OCR when it sends the text', async () => {
+      extract.mockResolvedValue(SCANNED);
+      const { container } = render(<App />);
+      choose(container);
+      await screen.findByRole('heading', { name: /Umowa ramowa/ });
+      expect(analyze).toHaveBeenCalledWith('umowa.pdf', [
+        { number: 1, text: 'Pierwsza strona.' },
+        { number: 2, text: 'Abonament 13 100 zł', ocr: true },
+      ]);
+    });
+
+    it('describes the OCR warning in Polish, with the page', async () => {
+      extract.mockResolvedValue(SCANNED);
+      analyze.mockResolvedValue({ ...FULL, warnings: [{ code: 'OCR_USED', pages: [2] }] });
+      const { container } = render(<App />);
+      choose(container);
+      const section = (await screen.findByRole('heading', { name: 'Uwagi do wyniku' })).closest(
+        'section',
+      );
+      expect(section?.textContent).toContain('rozpoznany z obrazu (OCR)');
+      expect(section?.textContent).toContain('strona 2');
+    });
+
+    it('does not call the backend when OCR found nothing either', async () => {
+      extract.mockResolvedValue({
+        pages: [{ number: 1, text: '' }],
+        emptyPages: [1],
+        charCount: 0,
+        ocrPages: [],
+        ocrFailedPages: [1],
+        ocrSkippedPages: [],
+      });
+      const { container } = render(<App />);
+      choose(container);
+      expect(await screen.findByText(/nie udało się odczytać żadnego tekstu/)).toBeDefined();
       expect(analyze).not.toHaveBeenCalled();
     });
   });
@@ -249,7 +347,7 @@ describe('App', () => {
       const section = screen.getByRole('heading', { name: 'Uwagi do wyniku' }).closest('section');
       expect(section?.textContent).toContain('polecenia skierowane do AI');
       expect(section?.textContent).toContain('strona 4');
-      expect(section?.textContent).toContain('nie mają warstwy tekstowej');
+      expect(section?.textContent).toContain('nie udało się odczytać tekstu');
     });
 
     it('shows an unknown warning code in a general way', async () => {

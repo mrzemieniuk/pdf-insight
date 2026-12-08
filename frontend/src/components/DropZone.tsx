@@ -57,7 +57,9 @@ export default function DropZone({ onFile }: Props) {
       <p className="notice">
         Plik PDF nie opuszcza Twojej przeglądarki, ale{' '}
         <strong>tekst dokumentu jest wysyłany</strong> do usługi AI (Google Vertex AI), która go
-        przeanalizuje. Nie wgrywaj dokumentów, których nie wolno Ci udostępniać.
+        przeanalizuje. Strony bez tekstu (skany) są rozpoznawane w Twojej przeglądarce (OCR), więc
+        ich obrazy nie są nigdzie wysyłane, a do AI trafia tylko rozpoznany tekst. Nie wgrywaj
+        dokumentów, których nie wolno Ci udostępniać.
       </p>
     </section>
   );

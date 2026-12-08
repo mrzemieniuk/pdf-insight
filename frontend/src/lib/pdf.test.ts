@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ExtractionError } from './errors.ts';
 import { extractPdf, type PdfjsApi } from './pdf.ts';
+import type { OcrEngine } from './ocr.ts';
 import { nodePdfjs } from './testing/nodePdfjs.ts';
 import { buildPdf, type PageSpec, type TextSpec } from './testing/pdfBuilder.ts';
 
@@ -250,5 +251,125 @@ describe('what the code may use of pdf.js', () => {
       .filter(([, code]) => code.includes(name))
       .map(([path]) => path);
     expect(offenders).toEqual([]);
+  });
+});
+
+describe('extractPdf with OCR (real pdf.js, fake engine and rendering)', () => {
+  const scanned = [
+    page(1, 3, ['Umowa ramowa.']),
+    { texts: [] }, // page 2 is a scan
+    page(3, 3, ['Koniec.']),
+  ];
+
+  function fakeEngine(
+    read: (call: number) => string,
+    log: string[] = [],
+  ): () => Promise<OcrEngine> {
+    let call = 0;
+    return () =>
+      Promise.resolve({
+        recognize: () => {
+          call += 1;
+          log.push(`recognize ${String(call)}`);
+          return Promise.resolve(read(call));
+        },
+        dispose: () => {
+          log.push('dispose');
+          return Promise.resolve();
+        },
+      });
+  }
+
+  const render = () => Promise.resolve({});
+
+  it('puts the text read by OCR into the page and reports which pages it read', async () => {
+    const result = await extractPdf(pdfFile(scanned), {
+      ...options,
+      ocr: { engine: fakeEngine(() => 'Abonament 13 100 zł'), render },
+    });
+    expect(result.pages[1]).toEqual({ number: 2, text: 'Abonament 13 100 zł' });
+    expect(result.ocrPages).toEqual([2]);
+    expect(result.emptyPages).toEqual([]);
+    expect(result.ocrFailedPages).toEqual([]);
+    expect(result.charCount).toBe(result.pages.reduce((sum, entry) => sum + entry.text.length, 0));
+  });
+
+  it('leaves a scan empty when no OCR is asked for', async () => {
+    const result = await extractPdf(pdfFile(scanned), options);
+    expect(result.emptyPages).toEqual([2]);
+    expect(result.ocrPages).toEqual([]);
+  });
+
+  it('does not create the engine when every page has text', async () => {
+    const engine = vi.fn(fakeEngine(() => 'x'));
+    const result = await extractPdf(pdfFile([page(1, 2, ['a']), page(2, 2, ['b'])]), {
+      ...options,
+      ocr: { engine, render },
+    });
+    expect(engine).not.toHaveBeenCalled();
+    expect(result.ocrPages).toEqual([]);
+  });
+
+  it('keeps a page empty and says so when OCR cannot read it', async () => {
+    const result = await extractPdf(pdfFile(scanned), {
+      ...options,
+      ocr: { engine: fakeEngine(() => ''), render },
+    });
+    expect(result.emptyPages).toEqual([2]);
+    expect(result.ocrFailedPages).toEqual([2]);
+    expect(result.ocrPages).toEqual([]);
+  });
+
+  it('keeps the text of the other pages when the engine cannot be loaded', async () => {
+    const result = await extractPdf(pdfFile(scanned), {
+      ...options,
+      ocr: { engine: () => Promise.reject(new Error('files missing')), render },
+    });
+    expect(result.pages[0]?.text).toContain('Umowa ramowa.');
+    expect(result.emptyPages).toEqual([2]);
+    expect(result.ocrFailedPages).toEqual([2]);
+  });
+
+  it('leaves out the scans above the limit', async () => {
+    const result = await extractPdf(
+      pdfFile([page(1, 4, ['a']), { texts: [] }, { texts: [] }, { texts: [] }]),
+      { ...options, ocr: { engine: fakeEngine(() => 'tekst'), render, maxPages: 1 } },
+    );
+    expect(result.ocrPages).toEqual([2]);
+    expect(result.ocrSkippedPages).toEqual([3, 4]);
+    expect(result.emptyPages).toEqual([3, 4]);
+  });
+
+  it('does not count the time of the OCR against the time limit of the reading', async () => {
+    const slow = () =>
+      Promise.resolve({
+        recognize: () => new Promise<string>((resolve) => setTimeout(() => resolve('tekst'), 80)),
+        dispose: () => Promise.resolve(),
+      });
+    const result = await extractPdf(pdfFile(scanned), {
+      ...options,
+      timeoutMs: 30_000,
+      ocr: { engine: slow, render },
+    });
+    expect(result.ocrPages).toEqual([2]);
+  });
+
+  it('refuses a document whose text becomes too long after OCR', async () => {
+    await expect(
+      extractPdf(pdfFile(scanned), {
+        ...options,
+        maxTextChars: 40,
+        ocr: { engine: fakeEngine(() => 'x'.repeat(100)), render },
+      }),
+    ).rejects.toMatchObject({ code: 'TEXT_TOO_LONG' });
+  });
+
+  it('frees the engine', async () => {
+    const log: string[] = [];
+    await extractPdf(pdfFile(scanned), {
+      ...options,
+      ocr: { engine: fakeEngine(() => 'tekst', log), render },
+    });
+    expect(log).toEqual(['recognize 1', 'dispose']);
   });
 });

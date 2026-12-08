@@ -33,6 +33,7 @@ export default function App() {
           stage="extracting"
           done={state.done}
           total={state.total}
+          ocr={state.ocr}
         />
       )}
       {state.kind === 'analyzing' && <Progress fileName={state.fileName} stage="analyzing" />}
