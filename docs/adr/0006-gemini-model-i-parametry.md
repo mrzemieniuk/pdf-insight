@@ -1,6 +1,6 @@
 # ADR 0006: Model Gemini, parametry i schemat odpowiedzi
 
-- Status: w toku (model zostanie wybrany po pomiarze w Etapie 3b)
+- Status: przyjęta
 - Data: 2026-12-08
 
 ## Kontekst
@@ -21,7 +21,31 @@ Typowy dokument z testu (12 stron) to około kilkunastu tysięcy tokenów wejśc
 
 ## Decyzja
 
-**Model:** wybór na podstawie pomiaru. Skrypt `backend/tests/evals/` puszcza ten sam tekst testowego PDF-a przez trzech kandydatów i wypisuje tylko metadane: czas odpowiedzi, zużyte tokeny, ostrzeżenia, wynik walidacji. Kryteria w kolejności: poprawny JSON bez ponownej próby, trafność na pułapkach E-01…E-12 (polecenie w treści, kwoty w różnych walutach, odmiana nazwisk), czas poniżej około 15 s, dopiero potem cena. Wynik i wybór zostaną dopisane do tego ADR-a.
+**Model: `gemini-3.5-flash`.** Wybór na podstawie pomiaru na prawdziwym modelu (endpoint `eu`, 2026-12-08), tym samym tekstem testowego PDF-a (12 stron, około 10,8 tys. tokenów wejścia) i tym samym promptem. Skrypt `backend/tests/evals/smoke.py` wypisuje tylko metadane: czas, tokeny, liczby, ostrzeżenia i wynik automatycznych sprawdzeń pułapek E-01…E-12 (kody i wartości, bez czytania treści).
+
+| Model | Czas odpowiedzi | Tokeny wyjścia | Sprawdzenia E-01…E-12 | Koszt jednego wywołania* |
+|---|---|---|---|---|
+| `gemini-3.5-flash-lite` | 6,6–7,3 s (3 próby) | 2,2–2,3 tys. | wszystkie przechodzą | około $0,01 |
+| `gemini-3.5-flash` | 11,8–14,0 s (4 próby) | 2,3–2,5 tys. | wszystkie przechodzą | około $0,04 |
+| `gemini-3.8-flash` | 18,3 s (1 próba) | 2,5 tys. | wszystkie przechodzą | około $0,02 do końca 2026, potem około $0,04 |
+
+\* Orientacyjnie według cennika z tabeli wyżej, bez dopłaty za region (+10%).
+
+Pierwszy pomiar, jeszcze bez limitów wyjścia w prompcie, wyglądał inaczej: modele wypisywały 23 do 58 kwot i 28 do 40 dat, `gemini-3.5-flash` potrzebował 18,9 s, a `gemini-3.8-flash` zwrócił błąd 504 po 19 s. Limity wyjścia (patrz niżej) skróciły czasy o około jedną trzecią do połowy.
+
+Kryteria z ADR-a rozstrzygają tak:
+- Wszystkie trzy trafiają we wszystkie pułapki i nie mają niepotwierdzonych wartości, więc o wyborze decyduje jakość wyboru treści i czas.
+- `gemini-3.5-flash-lite` jest najszybszy i najtańszy, ale gorzej wybiera, co jest ważne: zużył limit 20 kwot na kapitały zakładowe i wiersze etapów, a jego punkty kluczowe powtarzają się (data obowiązywania dwa razy). Bez limitów wyjścia zmyślił też 12 dat z wierszy tabeli z samymi miesiącami (nasz post-processing je wyłapał).
+- `gemini-3.8-flash` ma podobną jakość do 3.5, ale jest wyraźnie wolniejszy (18 s, czyli blisko limitu) i od 2027 podobnie drogi.
+- `gemini-3.5-flash` wybiera sensowniejsze kwoty (netto i brutto, VAT, opłaty w EUR i USD) i punkty kluczowe (SLA, prawa autorskie), mieści się w czasie z zapasem (12 do 14 s przy limicie 24 s) i kosztuje około 4 centów za analizę, co przy limicie żądań i `max-instances` jest do przyjęcia.
+
+Test od końca do końca przez prawdziwy serwer HTTP (`POST /api/analyze` z tym samym tekstem, z nagłówkiem `Origin` dla GitHub Pages): HTTP 200 w 13,9 s, `attempts=1`, ostrzeżenia tylko `PAGES_WITHOUT_TEXT` [11] i `EMBEDDED_INSTRUCTIONS` [4].
+
+Pomiar na jednym dokumencie nie wyczerpuje oceny jakości (pełne evale w Etapie 7), a czasy zależą od obciążenia po stronie Google. Zmiana modelu to zmiana zmiennej `GEMINI_MODEL`.
+
+**Limity wyjścia** (wynik pomiaru): do 20 kwot i 15 dat w schemacie dla modelu (`maxItems`), a w prompcie polecenie wybierania kwot i dat, które mają znaczenie, oraz zakaz budowania daty z samego miesiąca lub roku. Schemat wyniku dopuszcza więcej (200 pozycji), bo ten limit dotyczy pracy modelu, a nie kontraktu.
+
+**Limity czasu:** budżet całego żądania 28 s (użytkownik czeka najwyżej 30 s), jedno wywołanie najwyżej 24 s, ponowna próba tylko gdy zostało co najmniej 12 s. Typowe wywołanie trwa 12 do 14 s, więc ponowna próba mieści się, gdy pierwsza odpowiedź jest błędna, ale przyszła szybko.
 
 **Parametry** (zgodnie z dokumentacją Gemini 3):
 
@@ -42,9 +66,10 @@ Typowy dokument z testu (12 stron) to około kilkunastu tysięcy tokenów wejśc
 
 ## Konsekwencje
 
-- Wynik zależy od dostępności modeli: po dacie wycofania zmiana modelu to zmiana zmiennej `GEMINI_MODEL`, bez zmiany kodu. Test pomiarowy da się powtórzyć.
+- Wynik zależy od dostępności modeli: po dacie wycofania (`gemini-3.5-flash` nie wcześniej niż 2027-05-19) zmiana modelu to zmiana zmiennej `GEMINI_MODEL`, bez zmiany kodu. Pomiar da się powtórzyć tym samym skryptem.
 - Ręczny schemat dla modelu trzeba utrzymywać razem ze schematem wyniku (Pydantic i Zod); rozjazd wychodzi w testach.
 - Pomiar na jednym dokumencie nie wyczerpuje oceny jakości. Pełne evale E-01…E-12 są w Etapie 7.
+- Model zwraca też dokładny cytat każdego polecenia dla AI znalezionego w dokumencie, używany wyłącznie do wycięcia go ze sprawdzania wartości (ADR 0005). To pole w odpowiedzi modelu jest wejściem niezaufanym: nie trafia do wyniku ani do logów.
 
 ## Alternatywy
 
