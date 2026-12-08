@@ -126,9 +126,9 @@ Odpowiedź `429` zawiera nagłówek `Retry-After` (sekundy). Każda odpowiedź m
 
 Treść błędu: `{"error": {"code": "…", "message": "…"}}`. Frontend pokazuje komunikat po polsku na podstawie kodu.
 
-### `GET /healthz`
+### `GET /health`
 
-`200 {"status": "ok"}`. Bez wywołania modelu.
+`200 {"status": "ok"}`. Bez wywołania modelu. Ścieżka to `/health`, a nie `/healthz`: front Cloud Run przechwytuje `/healthz` i zwraca własną stronę 404, zanim żądanie trafi do aplikacji (sprawdzone na wdrożonej usłudze, `/health` dochodzi do aplikacji).
 
 ## Granice zaufania
 

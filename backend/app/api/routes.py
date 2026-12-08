@@ -1,4 +1,4 @@
-"""HTTP routes: POST /api/analyze and GET /healthz."""
+"""HTTP routes: POST /api/analyze and GET /health."""
 
 from fastapi import APIRouter
 
@@ -12,8 +12,9 @@ from app.schema import AnalysisResult
 def create_router(settings: Settings, analyzer: Analyzer | None) -> APIRouter:
     router = APIRouter()
 
-    @router.get("/healthz")
-    async def healthz() -> dict[str, str]:
+    # Not /healthz: Cloud Run answers that path itself and never forwards it to the container.
+    @router.get("/health")
+    async def health() -> dict[str, str]:
         # No model call: this only says the process is up.
         return {"status": "ok"}
 
