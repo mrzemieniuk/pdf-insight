@@ -12,7 +12,15 @@ def pages(*texts: str) -> list[PageText]:
 
 
 def test_the_prompt_version_names_the_file() -> None:
-    assert PROMPT_VERSION == "analyze_v1"
+    assert PROMPT_VERSION == "analyze_v2"
+
+
+def test_the_prompt_says_how_to_treat_a_date_whose_order_is_ambiguous() -> None:
+    """Evals showed the model guessing for 03/04/2026 (docs/adr/0012): the rule must stay."""
+    text = build_prompt(pages("tekst")).system_instruction
+    assert "03/04/2026" in text
+    assert "do not list it" in text
+    assert "day first" in text
 
 
 def test_document_text_is_never_in_the_system_instruction() -> None:

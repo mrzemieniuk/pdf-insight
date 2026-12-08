@@ -62,7 +62,7 @@ Odpowiedź `200`: wynik zgodny ze schematem z `docs/BRIEF.md` plus pola dodatkow
   ],
   "meta": {
     "model": "…",
-    "promptVersion": "analyze_v1",
+    "promptVersion": "analyze_v2",
     "processedAt": "2026-12-08T10:00:00Z",
     "durationMs": 8400,
     "chunks": 1,

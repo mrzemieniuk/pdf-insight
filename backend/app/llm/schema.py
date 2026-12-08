@@ -87,7 +87,7 @@ def _object(properties: dict[str, dict[str, Any]], required: list[str]) -> dict[
 
 _STRINGS = {"type": "string"}
 
-# Property order matters to the model: it is also the order used in the prompt (analyze_v1.md).
+# Property order matters to the model: it is also the order used in the prompts (analyze_v*.md).
 RESPONSE_SCHEMA: dict[str, Any] = _object(
     {
         "document": _object(

@@ -15,7 +15,7 @@ from pathlib import Path
 
 from app.api.models import PageText
 
-PROMPT_VERSION = "analyze_v1"
+PROMPT_VERSION = "analyze_v2"
 NO_TEXT_MARKER = "[no text on this page]"
 _PLACEHOLDER = "{{DELIMITER}}"
 _MAX_TOKEN_ATTEMPTS = 10

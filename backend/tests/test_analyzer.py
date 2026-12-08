@@ -104,7 +104,7 @@ async def test_a_good_reply_becomes_a_complete_result() -> None:
     assert result.document.pages == 4
     assert result.document.language == "pl"
     assert result.meta is not None
-    assert (result.meta.model, result.meta.promptVersion) == ("gemini-3.5-flash", "analyze_v1")
+    assert (result.meta.model, result.meta.promptVersion) == ("gemini-3.5-flash", "analyze_v2")
     assert (result.meta.attempts, result.meta.chunks) == (1, 1)
     assert result.meta.durationMs == 2000
     assert len(client.calls) == 1
@@ -334,7 +334,7 @@ def test_the_endpoint_returns_the_analysis() -> None:
     response = post(analyzer_with([reply()])[0])
     assert response.status_code == 200
     body = response.json()
-    assert body["meta"]["promptVersion"] == "analyze_v1"
+    assert body["meta"]["promptVersion"] == "analyze_v2"
     assert body["document"]["pages"] == 4
     assert [w["code"] for w in body["warnings"]] == ["EMBEDDED_INSTRUCTIONS"]
     assert all("detail" not in w for w in body["warnings"])  # no null for unset optional fields
