@@ -101,7 +101,7 @@ Decyzje i uzasadnienia: ADR 0008.
 
 Kryteria: testowy PDF daje 12 stron, str. 11 pusta; nagłówek „…POUFNE” i stopka „Strona X z 12” usunięte; ukryte polecenie ze str. 4 zostaje w tekście; worker działa w buildzie pod `/pdf-insight/`.
 
-### Etap 6: Interfejs 🔄
+### Etap 6: Interfejs ✅
 
 Decyzje i uzasadnienia: ADR 0009.
 
@@ -113,13 +113,31 @@ Decyzje i uzasadnienia: ADR 0009.
 
 Kryteria: Definition of Done z briefu spełnione na produkcji.
 
-### Etap 7: SHOULD i evale ⬜
+Zmergowany jako PR #11. Sprawdzone na produkcji (Pages i Cloud Run): dokument z 2 stronami w 3,3 s, dokument ze 130 stronami w 9,6 s, bez błędów w konsoli, CSP z adresem API.
 
-- F-08: podział długich tekstów na fragmenty po stronach, map → reduce
-- F-09: historia ostatnich 10 analiz w localStorage
+### Etap 7: SHOULD i evale 🔄
+
+Etap podzielony na trzy PR-y.
+
+#### Etap 7a: F-08, długie dokumenty 🔄
+
+Decyzje i pomiary: ADR 0010.
+
+- Pomiar jednego wywołania na dokumentach 11–144 stron (`tests/evals/smoke.py --repeat N`). Wynik: długość wejścia prawie nie wpływa na czas, rozrzut sięga 25 s, więc dzielenie map → reduce byłoby wolniejsze i go nie robimy
+- Limit pojedynczego wywołania 27 s (był 24 s), budżet żądania bez zmian
+- Testy długiego dokumentu z atrapą modelu (132 strony: jedno wywołanie, wszystkie strony w prompcie, numery stron w ostrzeżeniach)
+
+Kryteria: dokument 100+ stron mieści się w 30 s (sprawdzone na produkcji: 130 stron w 9,6 s) albo ograniczenie jest jawne (limit 400 000 znaków, bez cichego obcinania).
+
+#### Etap 7b: F-09, historia ⬜
+
+- Historia ostatnich 10 analiz w localStorage (walidacja Zod przy odczycie, `try/catch`, usuwanie wpisu i czyszczenie całości, informacja o przechowywaniu w przeglądarce)
+
+#### Etap 7c: evale i raport ⬜
+
 - Evale: `backend/tests/evals/` uruchamiane ręcznie na prawdziwym modelu, przypadki E-01…E-12 poniżej, raport w README
 
-Kryteria: dokument 100+ stron mieści się w 30 s lub jasno raportuje ograniczenie; evale przechodzą lub odchylenia są opisane.
+Kryteria: evale przechodzą lub odchylenia są opisane.
 
 ### Etap 8: Oddanie ⬜
 

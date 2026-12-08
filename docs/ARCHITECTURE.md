@@ -25,7 +25,7 @@ Plik PDF nie opuszcza przeglądarki. Do backendu trafia tylko tekst stron.
 
 1. **Wgranie** (frontend). Drag & drop lub wybór pliku. Sprawdzenie rozmiaru (≤ 10 MB) i nagłówka `%PDF` w pierwszym 1 KB (`file.slice`, bez czytania całego pliku). Nagłówek rozstrzyga; MIME i rozszerzenie `.pdf` to tylko podpowiedź, bo przy drag & drop MIME bywa pusty.
 2. **Ekstrakcja** (frontend, pdf.js). Tekst strona po stronie. Czyszczenie: powtarzalne nagłówki i stopki, numery stron, przeniesienia wyrazów, nadmiarowe białe znaki.
-3. **Analiza** (backend). Walidacja żądania i limitów → podział na fragmenty, jeśli tekst jest długi → wywołanie Gemini ze schematem odpowiedzi → walidacja Pydantic → przy błędzie jedna ponowna próba → post-processing.
+3. **Analiza** (backend). Walidacja żądania i limitów → jedno wywołanie Gemini (bez dzielenia na fragmenty, ADR 0010) ze schematem odpowiedzi → walidacja Pydantic → przy błędzie jedna ponowna próba → post-processing.
 4. **Post-processing** (backend, deterministyczny). Kwoty i daty z wyniku muszą występować w tekście źródłowym; kody ISO; liczba zdań i punktów. Niezgodności trafiają do `warnings`, wartości nie są po cichu zmieniane.
 5. **Wynik** (frontend). Walidacja Zod → widok, podgląd JSON, pobranie `.json`, zapis w historii (localStorage).
 

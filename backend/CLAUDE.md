@@ -22,7 +22,7 @@ Python 3.14, FastAPI, Pydantic v2, `google-genai` SDK in Vertex AI mode. Runs on
 - Create the Gen AI client explicitly with `enterprise=True`, project and location, never from an env switch, so a missing setting can never fall back to the Developer API and an API key. (`vertexai` is the legacy name of the same flag.)
 - `/docs`, `/redoc` and `/openapi.json` are disabled: the demo API is public and not meant to be browsed.
 - Structured output: request JSON with a response schema, then validate with Pydantic anyway. Invalid → exactly one retry (with the validation error fed back), then `502` with code `AI_INVALID_RESPONSE`.
-- Time budget: the whole request must fit in 30 s end to end. Model call timeout ~20 s; skip the retry if the budget is spent and return the error.
+- Time budget: the whole request must fit in 30 s end to end. Model call timeout up to 27 s (ADR 0010); skip the retry if the budget is spent and return the error.
 - Prompt injection: document text goes in the user turn between unique delimiters; the system instruction says it is data. If the model reports embedded instructions, surface them in `warnings`.
 - Generation settings (temperature, thinking) follow the official docs for the chosen model. Check before changing.
 - Limits: request body size, total text length, pages count, rate limit per client IP (`X-Forwarded-For` on Cloud Run). Return `413` / `429` with error codes. The in-memory limiter is per instance, so it is approximate; `max-instances` is the hard cost cap.
