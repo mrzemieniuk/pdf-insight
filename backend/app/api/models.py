@@ -14,6 +14,9 @@ class _StrictModel(BaseModel):
 class PageText(_StrictModel):
     number: Annotated[int, Field(ge=1)]
     text: str
+    # True when the browser recognised the text from an image of the page (OCR). It is optional,
+    # so a client that does not know about it keeps working (docs/adr/0013-ocr-w-przegladarce.md).
+    ocr: bool = False
 
 
 class AnalyzeRequest(_StrictModel):

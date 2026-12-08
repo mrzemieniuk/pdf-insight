@@ -26,6 +26,10 @@ def build_warnings(pages: Sequence[PageText], output: ModelOutput) -> list[Resul
     if empty:
         warnings.append(ResultWarning(code="PAGES_WITHOUT_TEXT", pages=empty))
 
+    recognised = [page.number for page in pages if page.ocr and page.text.strip()]
+    if recognised:
+        warnings.append(ResultWarning(code="OCR_USED", pages=recognised))
+
     reported = sorted(
         {item.page for item in output.embeddedInstructions if 1 <= item.page <= page_count}
     )

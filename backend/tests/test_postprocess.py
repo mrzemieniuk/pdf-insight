@@ -261,6 +261,38 @@ def test_pages_without_text_are_listed() -> None:
     assert warnings[0].pages == [2, 3]
 
 
+def test_pages_read_by_ocr_are_reported_with_their_numbers() -> None:
+    doc = [
+        PageText(number=1, text="tekst 12.03.2026"),
+        PageText(number=2, text="Abonament 13 100 zł", ocr=True),
+        PageText(number=3, text="", ocr=True),  # OCR found nothing: not an OCR page
+    ]
+    output = reply(document={"language": "pl", "type": "inne", "title": None, "date": None})
+    warnings = build_warnings(doc, output)
+    assert codes(warnings) == ["PAGES_WITHOUT_TEXT", "OCR_USED"]
+    assert warnings[0].pages == [3]
+    assert warnings[1].pages == [2]
+
+
+def test_a_document_without_ocr_pages_has_no_ocr_warning() -> None:
+    output = reply(document={"language": "pl", "type": "inne", "title": None, "date": None})
+    assert "OCR_USED" not in codes(build_warnings(pages("tekst"), output))
+
+
+def test_values_are_still_checked_against_the_text_read_by_ocr() -> None:
+    doc = [PageText(number=1, text="Abonament 13 100 zł", ocr=True)]
+    output = reply(
+        document={"language": "pl", "type": "inne", "title": None, "date": None},
+        amounts=[
+            {"value": 13100.0, "currency": "PLN", "context": "abonament"},
+            {"value": 31100.0, "currency": "PLN", "context": "pomylona cyfra"},
+        ],
+    )
+    warnings = build_warnings(doc, output)
+    assert codes(warnings) == ["OCR_USED", "UNVERIFIED_AMOUNT"]
+    assert warnings[1].detail == "31100 PLN"
+
+
 def test_embedded_instruction_pages_come_from_the_model_and_are_limited_to_real_pages() -> None:
     no_date = {"language": "pl", "type": "inne", "title": None, "date": None}
     output = reply(

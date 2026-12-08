@@ -17,6 +17,7 @@ from app.api.models import PageText
 
 PROMPT_VERSION = "analyze_v2"
 NO_TEXT_MARKER = "[no text on this page]"
+OCR_MARKER = "text recognised by OCR, it may contain reading errors: copy figures as written"
 _PLACEHOLDER = "{{DELIMITER}}"
 _MAX_TOKEN_ATTEMPTS = 10
 
@@ -49,8 +50,12 @@ def build_prompt(
 
     parts: list[str] = []
     for page in pages:
-        body = page.text if page.text.strip() else NO_TEXT_MARKER
-        parts.append(f"[page {page.number}]\n{body}")
+        has_text = bool(page.text.strip())
+        body = page.text if has_text else NO_TEXT_MARKER
+        label = (
+            f"page {page.number}, {OCR_MARKER}" if has_text and page.ocr else f"page {page.number}"
+        )
+        parts.append(f"[{label}]\n{body}")
     document = "\n\n".join(parts)
     document_message = (
         "Analyze the document below and return the JSON described by the response schema.\n"
