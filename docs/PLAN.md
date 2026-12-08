@@ -30,7 +30,7 @@ Kryteria: pusta strona działa pod `https://mrzemieniuk.github.io/pdf-insight/`;
 
 Zmergowany jako PR #2; deploy na Pages sprawdzony na produkcji.
 
-### Etap 2: Schemat i testy kontraktowe 🔄
+### Etap 2: Schemat i testy kontraktowe ✅
 
 - `frontend/src/lib/schema.ts` (Zod) i `backend/app/schema.py` (Pydantic), z polami `warnings` i `meta`. Schemat wymusza to, co jednoznaczne (`keyPoints` 3–7, formaty ISO, enum `type`, niepuste `summary` z górnym limitem). Liczba zdań podsumowania to ostrzeżenie w Etapie 3, bo liczenie zdań identycznie w Pythonie i TypeScripcie jest kruche („sp. z o.o.”, „nr 14/2026”)
 - Kształt ostrzeżeń: `{code, pages?, detail?}`; kod to napis `UPPER_SNAKE`, nie zamknięty enum, więc nieznany kod nie unieważnia wyniku. Nowe pola mają wartości domyślne (zgodność z historią w localStorage, F-09)
@@ -40,16 +40,29 @@ Zmergowany jako PR #2; deploy na Pages sprawdzony na produkcji.
 
 Kryteria: oba schematy akceptują i odrzucają te same fixtures.
 
-### Etap 3: Backend: API i analiza ⬜
+Zmergowany jako PR #3; `Backend` jest wymaganym sprawdzeniem w rulesecie.
 
-- FastAPI: `POST /api/analyze`, `GET /healthz`, kody błędów z `ARCHITECTURE.md`
-- Klient Gemini (Vertex, ADC), structured output, jedna ponowna próba z błędem walidacji, budżet czasu
+### Etap 3a: Backend: powłoka API 🔄
+
+Etap 3 podzielony na dwa PR-y: powłoka API nie potrzebuje GCP ani modelu.
+
+- FastAPI: `create_app(settings, analyzer)`, `GET /healthz`, `POST /api/analyze` (waliduje wejście i woła wstrzykiwany `Analyzer`; bez skonfigurowanego analizatora zwraca `503 AI_UNAVAILABLE`). Dokumentacja OpenAPI (`/docs`) wyłączona na publicznym demo
+- `config.py` (pydantic-settings): brak konfiguracji zamyka aplikację (fail closed), żadnych wartości domyślnych produkcyjnych w kodzie
+- Limity: rozmiar body (także bez `Content-Length`), liczba stron, liczba znaków, rate limit w pamięci per IP (ostatni wpis `X-Forwarded-For`; założenie do sprawdzenia w Etapie 4 na wdrożonej usłudze)
+- Kody błędów z `ARCHITECTURE.md` plus `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `INTERNAL_ERROR`. Błędy walidacji FastAPI (domyślnie 422) mapowane na `400 INVALID_REQUEST`, bez odsyłania treści żądania
+- CORS tylko z `ALLOWED_ORIGINS`, także na odpowiedziach z błędem; logi z metadanymi i `X-Request-ID`, bez treści dokumentu (test)
+- Testy z atrapą analizatora
+
+Kryteria: testy zielone, każdy kod błędu z `ARCHITECTURE.md` pokryty testem, logi bez treści dokumentu.
+
+### Etap 3b: Backend: analiza Gemini ⬜
+
+- Klient Gemini (Vertex AI, ADC, `enterprise=True`, jawny projekt i lokalizacja), structured output, `thinking_level=LOW`, jedna ponowna próba z błędem walidacji, budżet czasu
+- Lokalizacja: endpoint wielo-regionalny `eu` (przetwarzanie w UE), do potwierdzenia pierwszym wywołaniem
 - Prompt `analyze_v1` w pliku, zasady z ADR 0005
-- Post-processing: weryfikacja kwot i dat względem tekstu, liczba zdań podsumowania (3–5) jako ostrzeżenie, ostrzeżenia
-- Schemat podzielony na część modelową (bez `fileName` i `pages`, które ustawia backend) i pełny wynik
-- Limity (body, tekst, strony, rate limit), CORS z env, logi bez treści
-- Wybór modelu na podstawie dokumentacji (czas odpowiedzi, cena, dostępność) oraz lokalizacji Vertex AI: preferowany region UE; `global` nie gwarantuje rezydencji danych, więc jeśli zostaje, opisujemy to w ADR 0002 i README
-- Błędy walidacji FastAPI (domyślnie 422) mapowane na `400 INVALID_REQUEST`; rate limit w pamięci działa per instancja, więc jest przybliżony
+- Schemat dla modelu: część modelowa (bez `fileName`, `pages`, `warnings`, `meta`, które ustawia backend), uproszczona do podzbioru JSON Schema obsługiwanego przez Gemini; pełne reguły sprawdza Pydantic
+- Post-processing: weryfikacja kwot i dat względem tekstu, liczba zdań podsumowania (3–5) jako ostrzeżenie `SUMMARY_LENGTH`, pozostałe ostrzeżenia
+- Wybór modelu na podstawie pomiaru (czas, jakość na E-01…E-12) wśród `gemini-3.5-flash-lite`, `gemini-3.5-flash` i `gemini-3.8-flash`
 - Dockerfile wieloetapowy (`python:3.14-slim`, uv, użytkownik inny niż root), `.dockerignore`, komenda `docker run` w README
 - Testy z zamockowanym modelem
 

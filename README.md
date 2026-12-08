@@ -41,7 +41,16 @@ uv sync
 uv run pytest
 ```
 
-Testy kontraktowe schematu (frontend i backend) czytają te same pliki z `fixtures/results/`. Pozostałe sprawdzenia backendu: `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy .`. Uruchomienie serwera API: uzupełniane w kolejnych etapach.
+Testy kontraktowe schematu (frontend i backend) czytają te same pliki z `fixtures/results/`. Pozostałe sprawdzenia backendu: `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy .`. 
+
+Serwer API wymaga pełnej konfiguracji ze środowiska (wzór: `backend/.env.example`; skopiuj do `backend/.env` i uzupełnij). Brak którejkolwiek wartości zatrzymuje start:
+
+```bash
+cd backend
+uv run fastapi dev app/main.py
+```
+
+`GET /healthz` działa od razu. `POST /api/analyze` waliduje żądanie i limity, a odpowiedź z analizą (Gemini) dojdzie w następnym etapie; do tego czasu zwraca `503 AI_UNAVAILABLE`.
 
 ## Zmienne środowiskowe
 
