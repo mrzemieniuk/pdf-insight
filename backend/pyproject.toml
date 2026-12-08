@@ -1,0 +1,34 @@
+[project]
+name = "pdf-insight-backend"
+version = "0.0.0"
+description = "PDF Insight API: asks Gemini (Vertex AI) for a summary and structured data."
+requires-python = ">=3.14"
+dependencies = [
+    "pydantic>=2.14,<3",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4",
+    "pytest>=9.2",
+    "ruff>=0.17",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "T20", "PT"]
+
+[tool.mypy]
+strict = true
+python_version = "3.14"
+plugins = ["pydantic.mypy"]
+files = ["app", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
