@@ -36,6 +36,21 @@ export function formatDate(iso: string): string {
   }).format(new Date(Date.UTC(year, month - 1, day)));
 }
 
+/** `2026-12-08T10:00:00Z` → `8 grudnia 2026, 11:00` in the time zone of the browser. */
+export function formatDateTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return iso;
+  }
+  return new Intl.DateTimeFormat('pl-PL', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}
+
 export function formatLanguage(code: string): string {
   try {
     return new Intl.DisplayNames(['pl'], { type: 'language' }).of(code) ?? code;

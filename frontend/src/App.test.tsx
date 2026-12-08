@@ -52,6 +52,7 @@ async function accessibilityViolations(container: HTMLElement): Promise<string[]
 
 describe('App', () => {
   beforeEach(() => {
+    localStorage.clear();
     extract.mockReset();
     analyze.mockReset();
     extract.mockResolvedValue(EXTRACTED);

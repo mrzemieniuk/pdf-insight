@@ -5,5 +5,5 @@ export type AppState =
   | { kind: 'idle' }
   | { kind: 'extracting'; fileName: string; done: number; total: number }
   | { kind: 'analyzing'; fileName: string }
-  | { kind: 'done'; result: AnalysisResult }
+  | { kind: 'done'; result: AnalysisResult; notSaved: boolean }
   | { kind: 'error'; fileName: string; message: string };
