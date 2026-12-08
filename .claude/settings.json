@@ -24,6 +24,7 @@
       "Read(**/.env.staging)",
       "Read(**/.env.test)",
       "Read(**/.env.*.local)",
+      "Read(~/.config/gcloud/**)",
       "Edit(**/.env)",
       "Edit(**/.env.local)",
       "Edit(**/.env.development)",
@@ -43,6 +44,7 @@
       "Bash(cat *.env)",
       "Bash(cat *.env.local)",
       "Bash(cat *.env.production)",
+      "Bash(cat ~/.config/gcloud*)",
       "Bash(gcloud *)"
     ]
   }
