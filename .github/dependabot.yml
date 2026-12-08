@@ -1,0 +1,10 @@
+# Keeps the pinned commit SHAs of GitHub Actions current. Each update arrives as a normal PR
+# that goes through CI and review (ADR 0007).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "ci"

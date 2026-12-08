@@ -1,0 +1,141 @@
+name: Deploy backend
+
+# Runs only after a merge to main (never for pull requests). Authentication is Workload Identity
+# Federation limited to this repository and the main branch: no key is stored anywhere.
+# Decisions: docs/adr/0007-deploy-cloud-run-wif.md. One-off GCP setup: infra/README.md.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - backend/**
+      - .github/workflows/deploy-backend.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+env:
+  REGION: europe-central2
+  AR_REPOSITORY: pdf-insight
+  SERVICE: pdf-insight-api
+  # Public facts about the app (CLAUDE.md), not secrets. Project and account ids are secrets.
+  ALLOWED_ORIGINS: https://mrzemieniuk.github.io
+  GOOGLE_CLOUD_LOCATION: eu
+  GEMINI_MODEL: gemini-3.5-flash
+  MAX_BODY_BYTES: "3000000"
+  MAX_TEXT_CHARS: "400000"
+  MAX_PAGES: "300"
+  RATE_LIMIT_PER_MINUTE: "10"
+
+jobs:
+  checks:
+    name: Backend checks
+    if: github.repository == 'mrzemieniuk/pdf-insight'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy .
+      - run: uv run pytest
+
+  deploy:
+    name: Build, scan and deploy
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          project_id: ${{ secrets.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+
+      - name: Build the image
+        run: |
+          IMAGE="${REGION}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/${AR_REPOSITORY}/api:${GITHUB_SHA}"
+          echo "IMAGE=${IMAGE}" >> "$GITHUB_ENV"
+          docker build --tag "${IMAGE}" backend
+
+      # Scan before the push, so a vulnerable image never reaches the registry. HIGH and CRITICAL
+      # findings that have a fix block the deploy. The action is pinned to the commit of v0.36.0
+      # (an immutable release made after the March 2026 tag hijack, GHSA-69fq-xp46-6x23).
+      - name: Scan the image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}
+          version: v0.77.0
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Push the image
+        run: docker push "${IMAGE}"
+
+      - name: Deploy to Cloud Run
+        env:
+          PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          RUNTIME_SA: ${{ secrets.GCP_RUNTIME_SERVICE_ACCOUNT }}
+        run: |
+          gcloud run deploy "${SERVICE}" \
+            --image "${IMAGE}" \
+            --region "${REGION}" \
+            --project "${PROJECT_ID}" \
+            --service-account "${RUNTIME_SA}" \
+            --port 8080 \
+            --no-invoker-iam-check \
+            --min-instances 0 \
+            --max-instances 2 \
+            --concurrency 2 \
+            --cpu 1 \
+            --memory 512Mi \
+            --cpu-boost \
+            --timeout 35 \
+            --set-env-vars "^;^ALLOWED_ORIGINS=${ALLOWED_ORIGINS};GOOGLE_CLOUD_PROJECT=${PROJECT_ID};GOOGLE_CLOUD_LOCATION=${GOOGLE_CLOUD_LOCATION};GEMINI_MODEL=${GEMINI_MODEL};MAX_BODY_BYTES=${MAX_BODY_BYTES};MAX_TEXT_CHARS=${MAX_TEXT_CHARS};MAX_PAGES=${MAX_PAGES};RATE_LIMIT_PER_MINUTE=${RATE_LIMIT_PER_MINUTE}"
+          URL="$(gcloud run services describe "${SERVICE}" --region "${REGION}" --project "${PROJECT_ID}" --format 'value(status.url)')"
+          echo "URL=${URL}" >> "$GITHUB_ENV"
+
+      - name: Smoke test
+        run: |
+          # The service may need a few seconds to start (cold start).
+          curl -fsS --retry 6 --retry-delay 5 --retry-all-errors "${URL}/healthz" | grep -q '"status":"ok"'
+
+          allowed="$(curl -sS -D - -o /dev/null -H "Origin: ${ALLOWED_ORIGINS}" "${URL}/healthz")"
+          echo "${allowed}" | grep -qi "^access-control-allow-origin: ${ALLOWED_ORIGINS}"
+
+          other="$(curl -sS -D - -o /dev/null -H "Origin: https://evil.example" "${URL}/healthz")"
+          if echo "${other}" | grep -qi "^access-control-allow-origin:"; then
+            echo "CORS allowed a foreign origin"; exit 1
+          fi
+
+          code="$(curl -sS -o /dev/null -w '%{http_code}' "${URL}/docs")"
+          [ "${code}" = "404" ] || { echo "/docs answered ${code}"; exit 1; }
+
+      - name: Summary
+        run: |
+          {
+            echo "### Backend deployed"
+            echo "- Image tag: \`${GITHUB_SHA}\`"
+            echo "- Service: \`${SERVICE}\` in \`${REGION}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

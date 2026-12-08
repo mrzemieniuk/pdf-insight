@@ -57,7 +57,7 @@ Kryteria: testy zielone, każdy kod błędu z `ARCHITECTURE.md` pokryty testem, 
 
 Zmergowany jako PR #4.
 
-### Etap 3b: Backend: analiza Gemini 🔄
+### Etap 3b: Backend: analiza Gemini ✅
 
 - Klient Gemini (Vertex AI, ADC, `enterprise=True`, jawny projekt i lokalizacja), structured output, `thinking_level=LOW`, temperatura zostaje domyślna (dla Gemini 3 dokumentacja odradza zmianę), `max_output_tokens` z zapasem, bo w modelach z myśleniem wlicza się w niego także myślenie. Jedna ponowna próba z błędem walidacji, budżet czasu
 - Lokalizacja: endpoint wielo-regionalny `eu` (przetwarzanie w UE), do potwierdzenia pierwszym wywołaniem
@@ -70,13 +70,21 @@ Zmergowany jako PR #4.
 
 Kryteria: lokalnie testowy PDF (tekst wklejony do żądania) daje poprawny JSON w < 30 s; testy zielone.
 
-### Etap 4: Infrastruktura GCP i deploy backendu ⬜
+Zmergowany jako PR #5. Wybrany model `gemini-3.5-flash`, test od końca do końca: 200 w 13,9 s (ADR 0006).
 
-- `infra/setup-gcp.sh`: włączenie API, Artifact Registry, service account usługi (`roles/aiplatform.user`), service account deployu, Workload Identity Federation ograniczone do repo, budżet, wyłączenie cache Vertex AI
-- Workflow (ruff, mypy i pytest działają już w CI od Etapu 2): build › skan obrazu (Trivy) › push › deploy na Cloud Run (`max-instances`, timeout)
-- Skrypt uruchamia programista; Claude go przygotowuje i opisuje
+### Etap 4: Infrastruktura GCP i deploy backendu 🔄
 
-Kryteria: `/healthz` odpowiada z Cloud Run; CORS przepuszcza tylko domenę demo; zmierzony cold start.
+Decyzje i uzasadnienia: ADR 0007.
+
+- Wszystkie akcje zewnętrzne w workflow przypięte po pełnym SHA commita (po przejęciu tagów Trivy w marcu 2026), plus `.github/dependabot.yml` dla `github-actions`
+- `infra/setup-gcp.sh` (idempotentny, tryb `--dry-run`, uruchamia go programista): włączenie API, repozytorium Artifact Registry z polityką czyszczenia, konto uruchomieniowe `pdf-insight-api` (tylko `roles/aiplatform.user`) i konto deployu `pdf-insight-deployer`, Workload Identity Federation z warunkiem na repozytorium (po stałym numerze) i gałąź `main`, wyłączenie cache Vertex AI, budżet z alertami; na końcu wypisuje wartości sekretów GitHub. Instrukcja w `infra/README.md`
+- Workflow `deploy-backend.yml` (push do `main` zmieniający `backend/`, ręcznie): ruff, mypy, pytest › build obrazu › skan Trivy (HIGH i CRITICAL z poprawką blokują) › push (tag to SHA commita) › deploy na Cloud Run › test dymny (`/healthz`, CORS)
+- Cloud Run: `europe-central2`, `max-instances=2`, `min-instances=0`, `concurrency=2`, 1 CPU, 512 MiB, `--cpu-boost`, timeout 35 s, `--no-invoker-iam-check`
+- Po wdrożeniu, przez publiczny adres (`curl`): zimny start, CORS dla obcego originu, czy podrobiony `X-Forwarded-For` omija rate limit
+
+Kryteria: `/healthz` odpowiada z Cloud Run; CORS przepuszcza tylko domenę demo; zmierzony zimny start; `X-Forwarded-For` nie da się podrobić.
+
+Do zrobienia przez programistę przed merge'em PR-a: uruchomić skrypt i wpisać sekrety GitHub; po merge'u: zmienna `VITE_API_URL`.
 
 ### Etap 5: Ekstrakcja PDF w przeglądarce ⬜
 

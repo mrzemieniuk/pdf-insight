@@ -46,6 +46,7 @@ Twarde reguły z `CLAUDE.md` są też egzekwowane narzędziami (ESLint, mypy, te
 | 3b | Pierwsza poprawka wykluczała ze sprawdzania całą stronę z poleceniem, co dało 12 fałszywych ostrzeżeń dla prawdziwych kwot z tej samej strony | Pierwsze wywołanie prawdziwego modelu | Model zwraca dokładny cytat polecenia, a backend wycina tylko ten fragment |
 | 3b | Brak limitu wyjścia: modele wypisywały 23 do 58 kwot i 28 do 40 dat, `gemini-3.5-flash` potrzebował 18,9 s, a `gemini-3.8-flash` zwrócił błąd 504 | Pomiar trzech modeli | `maxItems` w schemacie, wskazówki w prompcie i zakaz dat budowanych z samego miesiąca; czasy spadły do 7–18 s |
 | 3b | Odczyt liczb nie obsługiwał końca wiersza w środku liczby (`295⏎200,00`), więc prawdziwa kwota dostawała ostrzeżenie | Wynik prawdziwego modelu | Znak nowej linii jako separator tysięcy w rozpoznawaniu liczb |
+| 4 | Tryb `--dry-run` skryptu GCP nie pokazywał poleceń z przekierowaniem `>/dev/null` (nadawanie ról), bo wydruk polecenia szedł na ten sam strumień | Przegląd wydruku trybu `--dry-run`: brakowało kilku poleceń | Wydruk polecenia na stderr; CI sprawdza, że plan zawiera kluczowe role i warunek WIF |
 
 ## Dziennik etapów
 
@@ -97,3 +98,12 @@ Twarde reguły z `CLAUDE.md` są też egzekwowane narzędziami (ESLint, mypy, te
 - Prawdziwy pomiar (tekst testowego PDF-a wyciągnięty `pdftotext` do katalogu poza repozytorium): wszystkie trzy modele trafiają we wszystkie pułapki, a o wyborze zadecydowały jakość wyboru treści i czas. Wybrany `gemini-3.5-flash` (12–14 s, około 4 centów na analizę). Tabela i uzasadnienie w ADR 0006. Test od końca do końca przez prawdziwy serwer HTTP: 200 w 13,9 s.
 - Dockerfile wieloetapowy: zbudowany lokalnie, uruchomiony z atrapą pliku poświadczeń (`/healthz` 200, `/docs` 404, użytkownik `uid=10001`, brak `tests/` i `.env` w obrazie, start bez konfiguracji zatrzymuje się).
 - Niesprawdzone: zachowanie `X-Forwarded-For` na Cloud Run i opóźnienie zimnego startu (Etap 4); jakość na dokumentach innych niż testowy (Etap 7).
+
+### Etap 4: Infrastruktura GCP i deploy (2026-12-08)
+
+- Zanim cokolwiek napisałem, sprawdziłem w dokumentacji: dostęp publiczny (`--no-invoker-iam-check` zamiast `allUsers`, bo organizacja może blokować `allUsers`), wyłączanie cache Vertex (`cacheConfig`), wymóg warunku atrybutu w WIF i flagi `gcloud run deploy` i `gcloud billing budgets create`. Źródła w ADR 0007.
+- W repozytorium Trivy znalazłem krytyczną poradę z marca 2026: atakujący przepisali 76 z 77 tagów `trivy-action` na kod kradnący poświadczenia. Skutek: wszystkie akcje zewnętrzne w workflow są teraz przypięte po pełnym SHA, `trivy-action` w wydaniu niezmiennym v0.36.0 (sprawdzone w API wydań), a deploy używa `gcloud` i `docker` z runnera zamiast kolejnych akcji. Dependabot aktualizuje SHA jako PR-y.
+- Skrypt `infra/setup-gcp.sh` (idempotentny, `--dry-run` nie woła `gcloud`, składnia sprawdzona w bash 3.2 z macOS): dwa konta serwisowe o minimalnych rolach, WIF z warunkiem na numer repozytorium i gałąź `main`, wyłączenie cache, budżet, wypisanie wartości sekretów. Claude go nie uruchamia.
+- Workflow `deploy-backend.yml`: testy, build, skan Trivy przed push, push z tagiem SHA commita, deploy z limitami (`max-instances=2`, `concurrency=2`), test dymny (`/healthz`, CORS dla swojego i obcego originu, `/docs` zwraca 404).
+- Do CI doszedł job `Infra script`: `shellcheck` i `--dry-run` z asercjami na kluczowe role i warunek WIF.
+- **Niesprawdzone:** skrypt i workflow nie były uruchomione na prawdziwym projekcie (Claude nie ma dostępu do GCP), działanie `shellcheck` w CI, wynik skanu Trivy na obrazie bazowym, zimny start i zachowanie `X-Forwarded-For` na Cloud Run. Pomiary po wdrożeniu przez publiczny adres.

@@ -19,8 +19,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: frontend/.nvmrc
           cache: npm
@@ -38,9 +38,9 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v7
-      # setup-uv publishes no major tag, so it is pinned to a release commit (v10.4.2).
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # Third-party actions are pinned to a full commit SHA, never a tag (ADR 0007).
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
@@ -49,3 +49,19 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy .
       - run: uv run pytest
+
+  infra:
+    name: Infra script
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # shellcheck is preinstalled on GitHub-hosted Ubuntu runners.
+      - run: shellcheck infra/setup-gcp.sh
+      - name: Dry run prints the plan and calls no cloud API
+        run: |
+          out="$(PROJECT_ID=demo-project-123 GITHUB_REPOSITORY_ID=1 infra/setup-gcp.sh --dry-run 2>&1)"
+          echo "$out"
+          for expected in roles/aiplatform.user roles/run.admin roles/iam.workloadIdentityUser \
+            disableCache "refs/heads/main" "repository_id"; do
+            echo "$out" | grep -q -- "$expected" || { echo "missing in plan: $expected"; exit 1; }
+          done
