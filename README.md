@@ -50,7 +50,22 @@ cd backend
 uv run fastapi dev app/main.py
 ```
 
-`GET /healthz` działa od razu. `POST /api/analyze` waliduje żądanie i limity, a odpowiedź z analizą (Gemini) dojdzie w następnym etapie; do tego czasu zwraca `503 AI_UNAVAILABLE`.
+`GET /healthz` działa od razu. `POST /api/analyze` waliduje żądanie, limity i wysyła tekst do Gemini. Potrzebne jest ADC (`gcloud auth application-default login`, najlepiej z `--impersonate-service-account` dla konta serwisowego z samą rolą Vertex AI User) oraz projekt z włączonym API Agent Platform (dawniej Vertex AI).
+
+Kontener (wieloetapowy obraz, użytkownik inny niż root; `.env` nie wchodzi do obrazu):
+
+```bash
+cd backend
+docker build -t pdf-insight-backend .
+docker run --rm -p 8080:8080 --env-file .env -e GOOGLE_APPLICATION_CREDENTIALS=/adc.json -v "$HOME/.config/gcloud/application_default_credentials.json:/adc.json:ro" pdf-insight-backend
+```
+
+Ręczny pomiar na prawdziwym modelu (tekst dokumentu poza repozytorium, strony rozdzielone znakiem `\f`, np. z `pdftotext`). Skrypt wypisuje tylko metadane:
+
+```bash
+cd backend
+uv run python -m tests.evals.smoke /sciezka/do/stron.txt --models gemini-3.5-flash --out /sciezka/poza/repo
+```
 
 ## Zmienne środowiskowe
 

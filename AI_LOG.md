@@ -41,6 +41,11 @@ Twarde reguły z `CLAUDE.md` są też egzekwowane narzędziami (ESLint, mypy, te
 | 2 | Pierwsza wersja schematu Zod liczyła długość tekstu w jednostkach UTF-16, a Pydantic w punktach kodowych | Analiza różnic JavaScriptu i Pythona przy pisaniu schematu, potem fixture z emoji | Zod liczy punkty kodowe; fixture `boundary-values.json` pilnuje zgodności |
 | 3a | Limit rozmiaru body zwracał 400 zamiast 413 dla strumienia bez `Content-Length`: FastAPI zamienia każdy wyjątek z odczytu body na 400 | Test z body wysyłanym w kawałkach | Limit rzuca wyjątek HTTP, który FastAPI przepuszcza, a handler mapuje go na `PAYLOAD_TOO_LARGE` |
 | 3a | Commit z ustawieniami zawierał `conftest.py` importujący fabrykę z późniejszego commita, więc nie przechodził sam | Uruchomienie każdego commita w czystym worktree | Pomocnik `make_settings` wydzielony do `tests/support.py`, `conftest.py` w commicie z fabryką |
+| 3b | Serializacja odpowiedzi dopisywała `"detail": null` do ostrzeżeń bez szczegółów, a schemat Zod w tym polu null odrzuca, więc frontend odrzuciłby poprawną odpowiedź | Test porównujący odpowiedź API z fixture | `response_model_exclude_unset`, test odpowiedzi równej fixture co do znaku |
+| 3b | ADR 0005 zakładał, że porównanie z tekstem wyłapie podrzuconą kwotę „1 PLN”, ale polecenie samo ją zawiera | Test jednostkowy z tekstem polecenia | Fragment z poleceniem nie potwierdza wartości; ADR 0005 poprawiony |
+| 3b | Pierwsza poprawka wykluczała ze sprawdzania całą stronę z poleceniem, co dało 12 fałszywych ostrzeżeń dla prawdziwych kwot z tej samej strony | Pierwsze wywołanie prawdziwego modelu | Model zwraca dokładny cytat polecenia, a backend wycina tylko ten fragment |
+| 3b | Brak limitu wyjścia: modele wypisywały 23 do 58 kwot i 28 do 40 dat, `gemini-3.5-flash` potrzebował 18,9 s, a `gemini-3.8-flash` zwrócił błąd 504 | Pomiar trzech modeli | `maxItems` w schemacie, wskazówki w prompcie i zakaz dat budowanych z samego miesiąca; czasy spadły do 7–18 s |
+| 3b | Odczyt liczb nie obsługiwał końca wiersza w środku liczby (`295⏎200,00`), więc prawdziwa kwota dostawała ostrzeżenie | Wynik prawdziwego modelu | Znak nowej linii jako separator tysięcy w rozpoznawaniu liczb |
 
 ## Dziennik etapów
 
@@ -81,3 +86,14 @@ Twarde reguły z `CLAUDE.md` są też egzekwowane narzędziami (ESLint, mypy, te
 - Klucz rate limitu to ostatni wpis `X-Forwarded-For`. To założenie wynika z dokumentacji load balancera Google (klient i adres load balancera dopisywane na końcu), a nie z dokumentacji Cloud Run, więc sprawdzimy je na wdrożonej usłudze w Etapie 4.
 - Sprawdzone: 187 testów pytest, ruff, mypy `strict`, każdy commit osobno w czystym worktree oraz prawdziwy serwer uvicorn (preflight CORS, oddzielny 413 dla body w kawałkach, `/docs` zwraca 404, brak konfiguracji zatrzymuje start). Do testów klienta zamiast `httpx` użyłem `httpx2`, bo Starlette 1.10 oznacza `httpx` jako przestarzały.
 - Niesprawdzone: zachowanie `X-Forwarded-For` na Cloud Run i dostępność modelu na endpoincie `eu` (Etap 3b).
+
+### Etap 3b: Analiza Gemini (2026-12-08)
+
+- Konfiguracja GCP zrobiłem sam z instrukcji Claude'a: ADC jako podszywanie się pod konto serwisowe z jedną rolą (`roles/aiplatform.user`), włączone Agent Platform API (nazwa w konsoli zmieniła się z „Vertex AI API”; identyfikator usługi został `aiplatform.googleapis.com`, co potwierdziło polecenie `gcloud services list`). Claude nie ma dostępu do `gcloud` ani do moich poświadczeń; klasyfikator uprawnień zablokował też próby odczytu `.env` i metadanych ADC, a Claude ich nie obchodził.
+- Klient Gemini tworzony jawnie z `enterprise=True`, projektem i lokalizacją `eu` (nie z przełącznika w środowisku). Parametry według dokumentacji Gemini 3: `thinking_level=LOW`, temperatura domyślna, `max_output_tokens` z zapasem, schemat napisany ręcznie z pól obsługiwanych przez Gemini. Źródła w ADR 0006.
+- Prompt w pliku `analyze_v1.md`: instrukcja systemowa bez tekstu dokumentu, tekst w turze użytkownika między markerami z losowym tokenem na żądanie (nowy token, jeśli trafi się w dokumencie), test kolejności pól zgodnej ze schematem.
+- Analizator: jedna ponowna próba z listą błędów w prompcie (bez cytowania dokumentu), budżet czasu 28 s, pojedyncze wywołanie najwyżej 24 s, ponowna próba tylko przy co najmniej 12 s zapasu. Błędy modelu mapowane na 502, 503 i 504, w logach tylko metadane.
+- Post-processing: kwoty i daty porównywane z tekstem (polskie i angielskie formaty liczb i dat), liczba zdań podsumowania jako ostrzeżenie, strony bez tekstu, fragmenty z poleceniami dla AI.
+- Prawdziwy pomiar (tekst testowego PDF-a wyciągnięty `pdftotext` do katalogu poza repozytorium): wszystkie trzy modele trafiają we wszystkie pułapki, a o wyborze zadecydowały jakość wyboru treści i czas. Wybrany `gemini-3.5-flash` (12–14 s, około 4 centów na analizę). Tabela i uzasadnienie w ADR 0006. Test od końca do końca przez prawdziwy serwer HTTP: 200 w 13,9 s.
+- Dockerfile wieloetapowy: zbudowany lokalnie, uruchomiony z atrapą pliku poświadczeń (`/healthz` 200, `/docs` 404, użytkownik `uid=10001`, brak `tests/` i `.env` w obrazie, start bez konfiguracji zatrzymuje się).
+- Niesprawdzone: zachowanie `X-Forwarded-For` na Cloud Run i opóźnienie zimnego startu (Etap 4); jakość na dokumentach innych niż testowy (Etap 7).

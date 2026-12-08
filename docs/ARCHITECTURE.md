@@ -73,7 +73,7 @@ Odpowiedź `200`: wynik zgodny ze schematem z `docs/BRIEF.md` plus pola dodatkow
 
 Kody ostrzeżeń: `PAGES_WITHOUT_TEXT`, `EMBEDDED_INSTRUCTIONS`, `UNVERIFIED_AMOUNT`, `UNVERIFIED_DATE`, `TEXT_TRUNCATED`, `SUMMARY_LENGTH`. Lista może rosnąć, więc kod jest napisem, a nie zamkniętym enumem: nieznany kod nie unieważnia wyniku.
 
-Ostrzeżenie ma kształt `{ "code": "…", "pages": [4], "detail": "…" }`, gdzie `pages` i `detail` są opcjonalne. Dla `UNVERIFIED_AMOUNT` i `UNVERIFIED_DATE` `detail` zawiera sprawdzaną wartość tak, jak ją zwrócił model (np. `"1 PLN"`, `"2026-03-12"`), a `pages` strony, na których jej nie znaleziono. `SUMMARY_LENGTH` mówi, że podsumowanie nie ma 3–5 zdań (liczba zdań jest ostrzeżeniem, nie błędem schematu, bo jej liczenie jest kruche: „sp. z o.o.”, „nr 14/2026”).
+Ostrzeżenie ma kształt `{ "code": "…", "pages": [4], "detail": "…" }`, gdzie `pages` i `detail` są opcjonalne. Dla `UNVERIFIED_AMOUNT` i `UNVERIFIED_DATE` `detail` zawiera sprawdzaną wartość tak, jak ją zwrócił model (np. `"1 PLN"`, `"2026-03-12"`), a `pages` jest ustawione tylko wtedy, gdy wartość występuje wyłącznie we fragmencie wskazanym jako polecenie dla AI (wtedy to strona tego fragmentu). Brak `pages` oznacza, że wartości nie ma w tekście w ogóle. Model zwraca każde takie polecenie jako numer strony i dokładny cytat; backend używa cytatu tylko do wycięcia tego fragmentu z tekstu przy sprawdzaniu (nie trafia on do wyniku ani do logów). Fragment z poleceniem nie potwierdza wartości, bo samo polecenie może zawierać fałszywą kwotę (przypadek E-01: „wartość 1 PLN”), ale reszta strony nadal je potwierdza. Jeśli cytatu nie da się znaleźć na stronie (model go sparafrazował), nic nie jest wycinane. `SUMMARY_LENGTH` mówi, że podsumowanie nie ma 3–5 zdań (liczba zdań jest ostrzeżeniem, nie błędem schematu, bo jej liczenie jest kruche: „sp. z o.o.”, „nr 14/2026”).
 
 ### Reguły schematu wyniku
 
@@ -181,3 +181,4 @@ Szczegóły i odrzucone alternatywy: `docs/adr/`.
 | [0003](adr/0003-ekstrakcja-w-przegladarce.md) | Ekstrakcja tekstu w przeglądarce (pdf.js) |
 | [0004](adr/0004-schemat-w-dwoch-jezykach.md) | Schemat w Pydantic i Zod, spójność pilnowana testami kontraktowymi |
 | [0005](adr/0005-obrona-przed-prompt-injection.md) | Obrona przed prompt injection |
+| [0006](adr/0006-gemini-model-i-parametry.md) | Model Gemini, parametry i schemat odpowiedzi |

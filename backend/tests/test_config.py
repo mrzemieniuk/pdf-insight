@@ -11,6 +11,9 @@ ENV = {
     "MAX_TEXT_CHARS": "400000",
     "MAX_PAGES": "300",
     "RATE_LIMIT_PER_MINUTE": "10",
+    "GOOGLE_CLOUD_PROJECT": "demo-project-123",
+    "GOOGLE_CLOUD_LOCATION": "eu",
+    "GEMINI_MODEL": "gemini-3.5-flash",
 }
 
 
@@ -66,3 +69,28 @@ def test_rejects_unsafe_origins(origin: str) -> None:
 def test_rejects_non_positive_limits(name: str, value: int) -> None:
     with pytest.raises(ValidationError):
         make_settings(**{name: value})
+
+
+@pytest.mark.parametrize(
+    "project", ["", "Bad_Project", "UPPER-case-1", "short", "-starts-bad-1", "ends-bad-1-"]
+)
+def test_rejects_invalid_project_ids(project: str) -> None:
+    with pytest.raises(ValidationError):
+        make_settings(google_cloud_project=project)
+
+
+@pytest.mark.parametrize("location", ["", "EU", "europe west4", "eu/", "x"])
+def test_rejects_invalid_locations(location: str) -> None:
+    with pytest.raises(ValidationError):
+        make_settings(google_cloud_location=location)
+
+
+@pytest.mark.parametrize("model", ["", "gpt-4", "Gemini-3.5-flash", "gemini-3.5 flash", "gemini-"])
+def test_rejects_invalid_model_names(model: str) -> None:
+    with pytest.raises(ValidationError):
+        make_settings(gemini_model=model)
+
+
+@pytest.mark.parametrize("location", ["eu", "us", "global", "europe-west4", "europe-central2"])
+def test_accepts_known_locations(location: str) -> None:
+    assert make_settings(google_cloud_location=location).google_cloud_location == location
