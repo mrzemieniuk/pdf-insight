@@ -1,5 +1,6 @@
-# Keeps pinned dependencies current: the commit SHAs of GitHub Actions (ADR 0007) and the npm
-# packages of the frontend, above all pdfjs-dist, a parser of untrusted files (ADR 0008).
+# Keeps pinned dependencies current: the commit SHAs of GitHub Actions (ADR 0007), the npm
+# packages of the frontend (above all pdfjs-dist, a parser of untrusted files, ADR 0008), the
+# Python packages of the backend and the base image of its container.
 # Each update arrives as a normal PR that goes through CI and review.
 version: 2
 updates:
@@ -19,3 +20,15 @@ updates:
       dev-tooling:
         dependency-type: development
         update-types: [minor, patch]
+  - package-ecosystem: uv
+    directory: /backend
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore"
+  - package-ecosystem: docker
+    directory: /backend
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore"
