@@ -24,4 +24,5 @@ React 19.3 SPA built with Vite 8, TypeScript 6.0 `strict`, served from GitHub Pa
 - localStorage can throw or be empty. Wrap every read and write in try/catch.
 - Accessibility: the drop zone is reachable and usable with the keyboard, focus is visible, contrast meets WCAG AA, layout works from 360 px.
 - Render model output as text only. No `dangerouslySetInnerHTML`, no markdown-to-HTML.
+- OCR (tesseract.js) runs only from files of this site under `<base>/ocr/` (copied by `build/ocr-assets.ts`), never from a CDN. The image of a page is never sent anywhere: only the recognised text is. A test guards both (ADR 0013).
 - No `any`, no `console.log`. ESLint and Prettier must pass.

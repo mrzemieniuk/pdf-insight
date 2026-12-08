@@ -18,7 +18,7 @@ Tekst wyciąga pdf.js w przeglądarce, strona po stronie. Backend dostaje JSON z
 - Backend nie parsuje binarnych plików od anonimowych użytkowników, co zmniejsza powierzchnię ataku.
 - Backend zna numery stron i może wskazać strony bez tekstu (skany).
 - Jakość ekstrakcji zależy od pdf.js: układ wielokolumnowy może pomieszać kolejność tekstu. Sprawdzamy to na testowym PDF-ie.
-- OCR (F-10), jeśli powstanie, wymaga wysłania obrazu strony. Wtedy dla wybranych stron frontend wyśle wyrenderowany obraz.
+- OCR (F-10) w tym ADR-ze zakładał wysłanie obrazu strony do backendu. **Zmienione w ADR 0013:** OCR działa w przeglądarce, więc obraz strony nadal nie opuszcza przeglądarki, a backend dostaje tylko tekst.
 
 ## Alternatywy
 
