@@ -30,7 +30,7 @@ export default function DropZone({ onFile }: Props) {
 
   return (
     <section aria-labelledby="upload-title">
-      <h2 id="upload-title" className="visually-hidden">
+      <h2 id="upload-title" className="visually-hidden" tabIndex={-1}>
         Wybór dokumentu
       </h2>
       {/* A real file input inside the label: keyboard, screen readers and the file dialog work

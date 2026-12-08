@@ -3,17 +3,25 @@ import { analyzePages, type PageText } from '../api/analyze.ts';
 import { isApiError, isExtractionError } from '../lib/errors.ts';
 import { API_MESSAGES, EXTRACTION_MESSAGES } from '../lib/messages.ts';
 import { extractPdf } from '../lib/pdf.ts';
+import type { AnalysisResult } from '../lib/schema.ts';
 import type { AppState } from '../lib/state.ts';
+
+export interface AnalysisOptions {
+  /** Called once with every finished result; returns whether it was saved in the history. */
+  onDone?: (result: AnalysisResult) => boolean;
+}
 
 export interface Analysis {
   state: AppState;
   start: (file: File) => void;
+  /** Shows a result that is already known (from the history), without calling the backend. */
+  open: (result: AnalysisResult) => void;
   retry: () => void;
   reset: () => void;
 }
 
 /** Runs extraction and analysis, and keeps only the outcome of the file chosen last. */
-export function useAnalysis(): Analysis {
+export function useAnalysis(options: AnalysisOptions = {}): Analysis {
   const [state, setState] = useState<AppState>({ kind: 'idle' });
   const generation = useRef(0);
   const file = useRef<File | null>(null);
@@ -44,7 +52,8 @@ export function useAnalysis(): Analysis {
       setState({ kind: 'analyzing', fileName: chosen.name });
       const result = await analyzePages(chosen.name, pages.current);
       if (current()) {
-        setState({ kind: 'done', result });
+        const saved = options.onDone?.(result) ?? true;
+        setState({ kind: 'done', result, notSaved: !saved });
       }
     } catch (error) {
       if (!current()) {
@@ -74,6 +83,12 @@ export function useAnalysis(): Analysis {
       }
       generation.current += 1;
       void run(file.current, generation.current);
+    },
+    open(result) {
+      generation.current += 1;
+      file.current = null;
+      pages.current = null;
+      setState({ kind: 'done', result, notSaved: false });
     },
     reset() {
       generation.current += 1;
