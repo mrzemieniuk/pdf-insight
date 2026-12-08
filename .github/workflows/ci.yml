@@ -30,6 +30,10 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+        env:
+          # A placeholder: the build only needs a well-formed https address. The real one is the
+          # Actions variable VITE_API_URL, used by the Pages deploy.
+          VITE_API_URL: https://api.example.test
 
   backend:
     name: Backend

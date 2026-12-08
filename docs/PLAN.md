@@ -72,7 +72,7 @@ Kryteria: lokalnie testowy PDF (tekst wklejony do żądania) daje poprawny JSON 
 
 Zmergowany jako PR #5. Wybrany model `gemini-3.5-flash`, test od końca do końca: 200 w 13,9 s (ADR 0006).
 
-### Etap 4: Infrastruktura GCP i deploy backendu 🔄
+### Etap 4: Infrastruktura GCP i deploy backendu ✅
 
 Decyzje i uzasadnienia: ADR 0007.
 
@@ -86,9 +86,9 @@ Kryteria: `/health` odpowiada z Cloud Run (`/healthz` przechwytuje front Google)
 
 Do zrobienia przez programistę przed merge'em PR-a: uruchomić skrypt i wpisać sekrety GitHub; po merge'u: zmienna `VITE_API_URL`.
 
-Pierwszy deploy po merge'u PR #6 zatrzymał skan Trivy (podatności obrazu bazowego); poprawka w PR #7 (`apt-get upgrade`, bez `pip`). Etap zostaje 🔄 do udanego deployu i pomiarów na publicznym adresie.
+Pierwszy deploy po merge'u PR #6 zatrzymał skan Trivy (podatności obrazu bazowego); poprawka w PR #7 (`apt-get upgrade`, bez `pip`). Po poprawkach (PR #7, #9) deploy przeszedł, a pomiary na publicznym adresie spełniają kryteria: zimny start 3,1 s, pierwsza analiza 14,0 s (razem poniżej 30 s), CORS i `X-Forwarded-For` jak założono (AI_LOG.md).
 
-### Etap 5: Ekstrakcja PDF w przeglądarce 🔄
+### Etap 5: Ekstrakcja PDF w przeglądarce ✅
 
 Decyzje i uzasadnienia: ADR 0008.
 
@@ -101,8 +101,11 @@ Decyzje i uzasadnienia: ADR 0008.
 
 Kryteria: testowy PDF daje 12 stron, str. 11 pusta; nagłówek „…POUFNE” i stopka „Strona X z 12” usunięte; ukryte polecenie ze str. 4 zostaje w tekście; worker działa w buildzie pod `/pdf-insight/`.
 
-### Etap 6: Interfejs ⬜
+### Etap 6: Interfejs 🔄
 
+Decyzje i uzasadnienia: ADR 0009.
+
+- Klient API (`VITE_API_URL`, walidacja Zod przed renderem, kody błędów na polskie komunikaty), CSP w `<meta>` z adresem API, build kończy się błędem bez `VITE_API_URL`
 - Stany: pusty (z informacją o wysyłce tekstu do Vertex AI), ekstrakcja, analiza, błąd z ponowieniem, wynik
 - Widok wyniku: podsumowanie, punkty, encje, kwoty, daty, słowa kluczowe, ostrzeżenia
 - Podgląd JSON, pobranie `.json`, kopiowanie
