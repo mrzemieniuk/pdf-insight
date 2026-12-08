@@ -4,8 +4,10 @@ Python 3.14, FastAPI, Pydantic v2, `google-genai` SDK in Vertex AI mode. Runs on
 
 ## Structure
 
-- `app/main.py` — app factory, CORS, middleware, routes wiring.
-- `app/api/` — HTTP layer: `POST /api/analyze`, `GET /healthz`. Request/response models, error mapping.
+- `app/main.py` — entrypoint only: `app = create_app(Settings())`. Importing it needs the full environment.
+- `app/factory.py` — `create_app(settings, analyzer)`: wiring of CORS, middleware, error handlers and routes. Tests import this, not `main`.
+- `app/analyzer.py` — the `Analyzer` protocol, the only thing the HTTP layer knows about the model.
+- `app/api/` — HTTP layer: `routes.py` (`POST /api/analyze`, `GET /healthz`), `models.py` (request), `errors.py` (codes, error shape), `limits.py` (rate limiter, client key), `middleware.py` (request id and logging, rate limit, body size limit).
 - `app/schema.py` — Pydantic models of the result. Mirror of `frontend/src/lib/schema.ts`.
 - `app/llm/` — Gemini client wrapper, retry, chunking (map → reduce).
 - `app/prompts/` — prompt text as versioned files (`analyze_v1.md`, …). Code loads them; no prompt strings inline.
