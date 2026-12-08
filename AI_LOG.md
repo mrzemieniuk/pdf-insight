@@ -39,6 +39,8 @@ Twarde reguły z `CLAUDE.md` są też egzekwowane narzędziami (ESLint, mypy, te
 | 0 | Skill `/verify` skanował sekrety tylko przez `git diff`, więc pomijał nowe pliki i zacommitowane zmiany | Przegląd stage-0 przed pierwszym commitem | Skan obejmuje `git diff HEAD`, pliki nieśledzone i `git diff main...HEAD`; gitleaks w CI od Etapu 1 |
 | 0 | Walidacja uploadu wymagała MIME `application/pdf`, który przy drag & drop bywa pusty | Przegląd stage-0 | Rozstrzyga nagłówek `%PDF` w pierwszym 1 KB, MIME i rozszerzenie to tylko podpowiedź |
 | 2 | Pierwsza wersja schematu Zod liczyła długość tekstu w jednostkach UTF-16, a Pydantic w punktach kodowych | Analiza różnic JavaScriptu i Pythona przy pisaniu schematu, potem fixture z emoji | Zod liczy punkty kodowe; fixture `boundary-values.json` pilnuje zgodności |
+| 3a | Limit rozmiaru body zwracał 400 zamiast 413 dla strumienia bez `Content-Length`: FastAPI zamienia każdy wyjątek z odczytu body na 400 | Test z body wysyłanym w kawałkach | Limit rzuca wyjątek HTTP, który FastAPI przepuszcza, a handler mapuje go na `PAYLOAD_TOO_LARGE` |
+| 3a | Commit z ustawieniami zawierał `conftest.py` importujący fabrykę z późniejszego commita, więc nie przechodził sam | Uruchomienie każdego commita w czystym worktree | Pomocnik `make_settings` wydzielony do `tests/support.py`, `conftest.py` w commicie z fabryką |
 
 ## Dziennik etapów
 
@@ -69,3 +71,13 @@ Twarde reguły z `CLAUDE.md` są też egzekwowane narzędziami (ESLint, mypy, te
 - Różnice JavaScript i Python, które musiały zniknąć, żeby oba schematy zachowywały się tak samo: Pydantic domyślnie konwertuje typy (`"12"` na `12`), więc modele są w trybie `strict`; `\d` w Pythonie obejmuje cyfry Unicode, a `$` dopuszcza końcowy znak nowej linii, więc wyrażenia używają `[0-9]` i `fullmatch` (testy z cyframi arabskimi i `\n`); długość tekstu liczona w punktach kodowych w obu językach.
 - Fixtures generowane skryptem z jednej bazy: 6 poprawnych i 52 błędne pliki, każdy błędny różni się od pełnego wyniku dokładnie jednym defektem (sprawdziłem, że żaden nie jest identyczny z bazą). Oba zestawy czytają te same katalogi: Vitest 88 testów, pytest 89.
 - `astral-sh/setup-uv` nie ma tagu głównej wersji, więc job `Backend` przypina akcję do SHA wydania v10.4.2 (zalecenie z README akcji).
+- Wynik: CI zielone na PR (w tym nowy job `Backend`), `Backend` dodany do wymaganych sprawdzeń w rulesecie.
+
+### Etap 3a: Powłoka API (2026-12-08)
+
+- Przed zakresem sprawdziłem w oficjalnej dokumentacji Vertex AI: modele Gemini 2.5 są wycofane od 2026-10-20, więc odpadają; kandydaci to `gemini-3.5-flash-lite`, `gemini-3.5-flash` i `gemini-3.8-flash`. Endpoint wielo-regionalny `eu` trzyma przetwarzanie w UE, a `global` tego nie gwarantuje. Modele Gemini 3 używają `thinking_level` zamiast `thinking_budget`. Gemini przyjmuje tylko podzbiór JSON Schema. Klient `google-genai` 3.8.0 przyjmuje `enterprise=True` (`vertexai` to starsza nazwa). Źródła w ADR 0002.
+- Etap 3 podzieliłem na 3a (API bez modelu, bez GCP) i 3b (Gemini). Decyzje zapisane w `docs/PLAN.md`, `docs/ARCHITECTURE.md` i ADR 0002 przed kodem.
+- Powłoka: FastAPI z fabryką `create_app(settings, analyzer)`, konfiguracja wymagana w całości (brak wartości zatrzymuje start, sprawdzone na prawdziwym imporcie), middleware napisane jako czysty ASGI (limit body także dla strumienia, rate limit przed odczytem body, identyfikator żądania, logi bez treści), CORS na zewnątrz, żeby odpowiedzi z błędem miały nagłówki. Dokumentacja OpenAPI wyłączona. Błędy walidacji nie odsyłają treści żądania (test z markerem w body i w logach). Wartości z użytkownika w logach są zapisywane w formie z escapowaniem (test próby sfałszowania wpisu przez ścieżkę).
+- Klucz rate limitu to ostatni wpis `X-Forwarded-For`. To założenie wynika z dokumentacji load balancera Google (klient i adres load balancera dopisywane na końcu), a nie z dokumentacji Cloud Run, więc sprawdzimy je na wdrożonej usłudze w Etapie 4.
+- Sprawdzone: 187 testów pytest, ruff, mypy `strict`, każdy commit osobno w czystym worktree oraz prawdziwy serwer uvicorn (preflight CORS, oddzielny 413 dla body w kawałkach, `/docs` zwraca 404, brak konfiguracji zatrzymuje start). Do testów klienta zamiast `httpx` użyłem `httpx2`, bo Starlette 1.10 oznacza `httpx` jako przestarzały.
+- Niesprawdzone: zachowanie `X-Forwarded-For` na Cloud Run i dostępność modelu na endpoincie `eu` (Etap 3b).

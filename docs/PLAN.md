@@ -42,7 +42,7 @@ Kryteria: oba schematy akceptują i odrzucają te same fixtures.
 
 Zmergowany jako PR #3; `Backend` jest wymaganym sprawdzeniem w rulesecie.
 
-### Etap 3a: Backend: powłoka API ⬜
+### Etap 3a: Backend: powłoka API 🔄
 
 Etap 3 podzielony na dwa PR-y: powłoka API nie potrzebuje GCP ani modelu.
 
