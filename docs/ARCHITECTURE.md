@@ -166,8 +166,8 @@ Wartości limitów są startowe; ostateczne ustalimy po pomiarach w Etapie 3.
 ## Deploy
 
 - **Frontend:** GitHub Actions → lint › typecheck › test › build → `actions/deploy-pages`.
-- **Backend:** GitHub Actions → ruff › mypy › pytest → build obrazu → Artifact Registry → Cloud Run. Uwierzytelnienie przez Workload Identity Federation ograniczone do repozytorium `mrzemieniuk/pdf-insight`; bez kluczy JSON w sekretach.
-- **Infrastruktura:** jednorazowy skrypt `infra/setup-gcp.sh` (API, service accounty, WIF, Artifact Registry, budżet). Uruchamia go właściciel projektu.
+- **Backend:** GitHub Actions (po merge'u do `main`) → ruff › mypy › pytest → build obrazu → skan Trivy → Artifact Registry → Cloud Run (`europe-central2`, `max-instances=2`, publiczny dostęp przez `--no-invoker-iam-check`). Uwierzytelnienie przez Workload Identity Federation ograniczone do repozytorium `mrzemieniuk/pdf-insight` i gałęzi `main`; bez kluczy JSON w sekretach. Szczegóły: ADR 0007.
+- **Infrastruktura:** jednorazowy, idempotentny skrypt `infra/setup-gcp.sh` (API, dwa konta serwisowe o minimalnych rolach, WIF, Artifact Registry, wyłączenie cache Vertex, budżet). Uruchamia go właściciel projektu, instrukcja w `infra/README.md`.
 - **Koszty:** budget alert na projekcie, `max-instances` na Cloud Run, limit żądań w aplikacji. Limiter działa w pamięci jednej instancji, więc przy kilku instancjach jest przybliżony. Kluczem jest ostatni wpis nagłówka `X-Forwarded-For` (dopisany przez infrastrukturę Google); wcześniejsze wpisy dostarcza klient i są ignorowane, więc nie da się ich podrobić. Gdy nagłówka brak, kluczem jest adres połączenia. Założenie o zachowaniu nagłówka na Cloud Run sprawdzamy w Etapie 4 na wdrożonej usłudze; twardą granicę kosztów dają `max-instances` i budget alert.
 
 ## Decyzje
@@ -182,3 +182,4 @@ Szczegóły i odrzucone alternatywy: `docs/adr/`.
 | [0004](adr/0004-schemat-w-dwoch-jezykach.md) | Schemat w Pydantic i Zod, spójność pilnowana testami kontraktowymi |
 | [0005](adr/0005-obrona-przed-prompt-injection.md) | Obrona przed prompt injection |
 | [0006](adr/0006-gemini-model-i-parametry.md) | Model Gemini, parametry i schemat odpowiedzi |
+| [0007](adr/0007-deploy-cloud-run-wif.md) | Deploy na Cloud Run przez Workload Identity Federation |
