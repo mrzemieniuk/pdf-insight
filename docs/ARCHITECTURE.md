@@ -71,7 +71,41 @@ Odpowiedź `200`: wynik zgodny ze schematem z `docs/BRIEF.md` plus pola dodatkow
 }
 ```
 
-Kody ostrzeżeń: `PAGES_WITHOUT_TEXT`, `EMBEDDED_INSTRUCTIONS`, `UNVERIFIED_AMOUNT`, `UNVERIFIED_DATE`, `TEXT_TRUNCATED`. Lista może rosnąć. Ostrzeżenia o wartościach (`UNVERIFIED_AMOUNT`, `UNVERIFIED_DATE`) niosą dodatkowo sprawdzaną wartość i strony; dokładny kształt ustalamy w Etapie 2 razem ze schematem.
+Kody ostrzeżeń: `PAGES_WITHOUT_TEXT`, `EMBEDDED_INSTRUCTIONS`, `UNVERIFIED_AMOUNT`, `UNVERIFIED_DATE`, `TEXT_TRUNCATED`, `SUMMARY_LENGTH`. Lista może rosnąć, więc kod jest napisem, a nie zamkniętym enumem: nieznany kod nie unieważnia wyniku.
+
+Ostrzeżenie ma kształt `{ "code": "…", "pages": [4], "detail": "…" }`, gdzie `pages` i `detail` są opcjonalne. Dla `UNVERIFIED_AMOUNT` i `UNVERIFIED_DATE` `detail` zawiera sprawdzaną wartość tak, jak ją zwrócił model (np. `"1 PLN"`, `"2026-03-12"`), a `pages` strony, na których jej nie znaleziono. `SUMMARY_LENGTH` mówi, że podsumowanie nie ma 3–5 zdań (liczba zdań jest ostrzeżeniem, nie błędem schematu, bo jej liczenie jest kruche: „sp. z o.o.”, „nr 14/2026”).
+
+### Reguły schematu wyniku
+
+Obie implementacje (Zod i Pydantic) muszą stosować te same reguły. Wspólne pliki w `fixtures/results/` pilnują zgodności.
+
+| Pole | Reguła |
+|---|---|
+| `document.fileName` | tekst, 1–255 znaków |
+| `document.pages` | liczba całkowita ≥ 1 |
+| `document.language` | dwie małe litery (`^[a-z]{2}$`, ISO 639-1) |
+| `document.type` | `faktura`, `umowa`, `oferta`, `raport` lub `inne` |
+| `document.title` | tekst 1–300 znaków albo `null` |
+| `document.date` | data `YYYY-MM-DD` albo `null` |
+| `summary` | tekst, 1–2000 znaków |
+| `keyPoints` | 3–7 tekstów, każdy 1–300 znaków |
+| `entities.organizations`, `entities.people` | tablica (do 100) tekstów 1–200 znaków; może być pusta |
+| `amounts[].value` | liczba skończona |
+| `amounts[].currency` | trzy wielkie litery (`^[A-Z]{3}$`, ISO 4217) |
+| `amounts[].context`, `dates[].context` | tekst 1–200 znaków; tablice do 200 pozycji |
+| `dates[].date` | data `YYYY-MM-DD` |
+| `keywords` | tablica (do 30) tekstów 1–100 znaków |
+| `warnings` | tablica ostrzeżeń; domyślnie `[]`; `code` to `^[A-Z][A-Z0-9_]*$` (do 64 znaków), `pages` to liczby całkowite ≥ 1, `detail` to tekst do 300 znaków |
+| `meta` | opcjonalne (brak lub `null`); `model` i `promptVersion` to niepuste teksty, `processedAt` to data i czas ISO 8601 ze strefą (`Z` lub `±HH:MM`), `durationMs` ≥ 0, `chunks` ≥ 1, `attempts` 1–2 |
+
+Dodatkowe zasady:
+
+- **Pola wymagane:** wszystkie pola z briefu muszą występować, także `document.title` i `document.date`. Brak informacji to wartość `null` (albo `[]`), a nie pominięcie klucza. Wyjątki: `warnings` (domyślnie `[]`) i `meta` (opcjonalne).
+- **Ścisłe typy:** schematy nie konwertują typów. Liczba w cudzysłowie (`"12"`) albo kwota jako tekst (`"184500,00"`) jest błędem.
+- **Data** to wyłącznie forma `YYYY-MM-DD` z istniejącym dniem kalendarza i rokiem 1000–9999. Formy takie jak `20261201`, `12.03.2026` czy `2026-W01-1` są odrzucane.
+- **Nieznane pola** są ignorowane przez oba schematy (zgodność wprzód: dodanie pola nie psuje starszych klientów).
+- **Nowe pola** dostają wartości domyślne albo są opcjonalne, żeby wyniki zapisane w historii przeglądarki (F-09) nadal przechodziły walidację.
+- **Wynik zgodny z briefem** (bez `warnings` i `meta`) jest poprawny. Plik pobrany przez użytkownika musi przechodzić walidację zgodną z briefem.
 
 Błędy:
 
