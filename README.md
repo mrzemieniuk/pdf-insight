@@ -31,7 +31,7 @@ npm ci
 npm run dev
 ```
 
-Aplikacja działa pod `http://localhost:5173/pdf-insight/`. Pozostałe komendy: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run preview`.
+Aplikacja działa pod `http://localhost:5173/pdf-insight/`. Do analizy potrzebny jest działający backend (adres w `VITE_API_URL`, wzór w `frontend/.env.example`). Pozostałe komendy: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run preview`.
 
 Test odczytu na prawdziwym dokumencie (plik zostaje poza repozytorium; bez zmiennej test jest pomijany):
 
@@ -82,6 +82,8 @@ Backend wdraża się na Cloud Run (`europe-central2`) automatycznie po merge'u z
 
 Wzory: [frontend/.env.example](frontend/.env.example), [backend/.env.example](backend/.env.example).
 
+`VITE_API_URL` (frontend) to adres backendu. Na produkcji to zmienna repozytorium GitHub Actions (nie sekret, adres jest publiczny), czytana przy budowaniu strony. Build kończy się błędem, gdy jej brakuje albo nie jest adresem `https://` (poza `localhost`), a ta sama wartość trafia do polityki CSP strony (ADR 0009).
+
 ## Znane ograniczenia
 
 - Tekst dokumentu trafia do Gemini w Vertex AI. Google może logować prompty w celu wykrywania nadużyć (ADR 0002).
@@ -89,6 +91,7 @@ Wzory: [frontend/.env.example](frontend/.env.example), [backend/.env.example](ba
 - Limit żądań działa w pamięci instancji, więc jest przybliżony.
 - Odczyt tekstu z PDF działa w przeglądarce (pdf.js) i opiera się na kolejności, w jakiej plik zapisuje tekst. Gdy PDF zapisuje dwie kolumny wiersz po wierszu, a nie kolumna po kolumnie, tekst kolumn się przeplata. Czyszczenie nagłówków, stopek i przypisów to heurystyki sprawdzone na testowym dokumencie i PDF-ach generowanych w testach, nie na dowolnych układach (ADR 0008).
 - Skany (PDF bez warstwy tekstowej) dają puste strony, które backend zgłasza ostrzeżeniem. OCR jest planowany na koniec (F-10). PDF chroniony hasłem jest odrzucany z komunikatem.
+- Polityka CSP jest ustawiona przez `<meta>`, bo GitHub Pages nie pozwala na nagłówki HTTP. `<meta>` nie obsługuje `frame-ancestors`, więc strony nie da się zabezpieczyć przed osadzeniem w ramce (ADR 0009).
 - Pozostałe ograniczenia uzupełniane w kolejnych etapach.
 
 ## Praca z AI
