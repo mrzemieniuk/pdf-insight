@@ -33,7 +33,15 @@ npm run dev
 
 Aplikacja działa pod `http://localhost:5173/pdf-insight/`. Pozostałe komendy: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run preview`.
 
-Uruchomienie backendu: uzupełniane w kolejnych etapach.
+Backend (wymagany [uv](https://docs.astral.sh/uv/); Python 3.14 pobierze się sam):
+
+```bash
+cd backend
+uv sync
+uv run pytest
+```
+
+Testy kontraktowe schematu (frontend i backend) czytają te same pliki z `fixtures/results/`. Pozostałe sprawdzenia backendu: `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy .`. Uruchomienie serwera API: uzupełniane w kolejnych etapach.
 
 ## Zmienne środowiskowe
 
