@@ -47,6 +47,7 @@ Twarde reguły z `CLAUDE.md` są też egzekwowane narzędziami (ESLint, mypy, te
 | 3b | Brak limitu wyjścia: modele wypisywały 23 do 58 kwot i 28 do 40 dat, `gemini-3.5-flash` potrzebował 18,9 s, a `gemini-3.8-flash` zwrócił błąd 504 | Pomiar trzech modeli | `maxItems` w schemacie, wskazówki w prompcie i zakaz dat budowanych z samego miesiąca; czasy spadły do 7–18 s |
 | 3b | Odczyt liczb nie obsługiwał końca wiersza w środku liczby (`295⏎200,00`), więc prawdziwa kwota dostawała ostrzeżenie | Wynik prawdziwego modelu | Znak nowej linii jako separator tysięcy w rozpoznawaniu liczb |
 | 4 | Tryb `--dry-run` skryptu GCP nie pokazywał poleceń z przekierowaniem `>/dev/null` (nadawanie ról), bo wydruk polecenia szedł na ten sam strumień | Przegląd wydruku trybu `--dry-run`: brakowało kilku poleceń | Wydruk polecenia na stderr; CI sprawdza, że plan zawiera kluczowe role i warunek WIF |
+| 4 | Pierwszy deploy po merge'u zatrzymał skan Trivy: 7 podatności Debiana (`openssl`, `libzstd1`) i 5 z bibliotek wbudowanych w `pip` z obrazu bazowego, wszystkie z dostępną poprawką. W PR zapisałem ten wynik jako „niesprawdzony” | Pierwszy przebieg `Deploy backend` po merge'u | `apt-get upgrade` i usunięcie `pip` w obrazie uruchomieniowym; lokalny skan Trivy tym samym progiem: 0 znalezisk |
 
 ## Dziennik etapów
 
@@ -107,3 +108,4 @@ Twarde reguły z `CLAUDE.md` są też egzekwowane narzędziami (ESLint, mypy, te
 - Workflow `deploy-backend.yml`: testy, build, skan Trivy przed push, push z tagiem SHA commita, deploy z limitami (`max-instances=2`, `concurrency=2`), test dymny (`/healthz`, CORS dla swojego i obcego originu, `/docs` zwraca 404).
 - Do CI doszedł job `Infra script`: `shellcheck` i `--dry-run` z asercjami na kluczowe role i warunek WIF.
 - **Niesprawdzone:** skrypt i workflow nie były uruchomione na prawdziwym projekcie (Claude nie ma dostępu do GCP), działanie `shellcheck` w CI, wynik skanu Trivy na obrazie bazowym, zimny start i zachowanie `X-Forwarded-For` na Cloud Run. Pomiary po wdrożeniu przez publiczny adres.
+- Pierwszy przebieg `Deploy backend` po merge'u PR-a z Etapu 4: uwierzytelnienie przez WIF zadziałało (konta, sekrety i warunek na repozytorium i gałąź są poprawne), obraz się zbudował, a skan Trivy zatrzymał wdrożenie przed push i deployem. Przyczyna i poprawka w tabeli powyżej. Zamiast czekać na kolejny merge, sprawdziłem poprawkę lokalnie: obraz zbudowany ponownie (`openssl` 3.5.10, `libzstd1` z poprawką, brak `pip`), skan Trivy v0.77.0 z progiem HIGH i CRITICAL z poprawką daje 0 znalezisk i kod wyjścia 0.

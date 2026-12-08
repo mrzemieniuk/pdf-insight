@@ -14,7 +14,14 @@ COPY app ./app
 
 # Stage 2: a slim runtime image without uv or build tools, running as a non-root user.
 FROM python:3.14-slim
-RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin app
+# Apply the Debian security fixes that the base image has not picked up yet (the scan blocks the
+# deploy on fixable HIGH and CRITICAL findings). Remove pip too: nothing installs packages in the
+# running image, and pip ships its own vendored libraries that scanners report.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall -y pip \
+    && useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
 COPY --from=builder /app/app /app/app
