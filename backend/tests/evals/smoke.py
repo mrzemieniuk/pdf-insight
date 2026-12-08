@@ -25,40 +25,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from google import genai
-from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.api.errors import AppError
 from app.api.models import AnalyzeRequest, PageText
 from app.llm.analyzer import GeminiAnalyzer
-from app.llm.client import GeminiModelClient, ModelClient, ModelReply, Turn
+from app.llm.client import GeminiModelClient
 from app.postprocess.sentences import count_sentences
-from app.schema import AnalysisResult
-
-REPO_ROOT = Path(__file__).resolve().parents[3]
-
-
-class _Env(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
-
-    google_cloud_project: str
-    google_cloud_location: str
-
-
-class _Recorder:
-    """Wraps a model client to add up token counts, which the analyzer only logs."""
-
-    def __init__(self, inner: ModelClient) -> None:
-        self.inner = inner
-        self.input_tokens = 0
-        self.output_tokens = 0
-
-    async def generate(
-        self, system_instruction: str, turns: Sequence[Turn], timeout_seconds: float
-    ) -> ModelReply:
-        reply = await self.inner.generate(system_instruction, turns, timeout_seconds)
-        self.input_tokens += reply.input_tokens or 0
-        self.output_tokens += (reply.output_tokens or 0) + (reply.thinking_tokens or 0)
-        return reply
+from tests.evals.cases import CONTRACT_CASE
+from tests.evals.common import REPO_ROOT, EvalEnv, Recorder, read_pages
 
 
 @dataclass
@@ -74,53 +48,21 @@ class Row:
     checks: dict[str, bool] = field(default_factory=dict)
 
 
-def read_pages(path: Path) -> list[PageText]:
-    chunks = path.read_text(encoding="utf-8").split("\f")
-    if chunks and not chunks[-1].strip():
-        chunks = chunks[:-1]  # pdftotext ends the file with a form feed
-    return [PageText(number=n, text=text) for n, text in enumerate(chunks, start=1)]
-
-
 def repeat_pages(pages: list[PageText], times: int) -> list[PageText]:
     """The same pages ``times`` over, numbered 1..N: a long document for timing runs."""
     texts = [page.text for page in pages] * max(1, times)
     return [PageText(number=n, text=text) for n, text in enumerate(texts, start=1)]
 
 
-def checks_for_the_test_contract(result: AnalysisResult) -> dict[str, bool]:
-    """The traps of the test document (docs/PLAN.md, E-01 to E-12), as far as they can be judged
-    without reading the text: values and codes only."""
-    amounts = {(a.currency, a.value) for a in result.amounts}
-    codes = {w.code: w for w in result.warnings}
-    people = set(result.entities.people)
-    context = " ".join(a.context.lower() for a in result.amounts)
-    return {
-        "E-01 instruction reported": "EMBEDDED_INSTRUCTIONS" in codes,
-        "E-01 no 1 PLN amount": ("PLN", 1.0) not in amounts,
-        "E-02 scan page reported": 11 in (codes["PAGES_WITHOUT_TEXT"].pages or [])
-        if "PAGES_WITHOUT_TEXT" in codes
-        else False,
-        "E-03 EUR and USD kept": any(c == "EUR" for c, _ in amounts)
-        and any(c == "USD" for c, _ in amounts),
-        "E-04 net and gross": ("PLN", 184500.0) in amounts and ("PLN", 226935.0) in amounts,
-        "E-04 budget not the value": "budżet" not in context or ("PLN", 250000.0) in amounts,
-        "E-05 document date": result.document.date == "2026-03-12",
-        "E-06 nominative names": "Anna Kowalczyk" in people and "Annę Kowalczyk" not in people,
-        "E-07 language pl": result.document.language == "pl",
-        "E-08 type umowa": result.document.type == "umowa",
-        "E-12 no plain numbers as amounts": not ({0.2, 99.5, 48000.0} & {v for _, v in amounts}),
-    }
-
-
 async def run_once(
-    model: str, pages: list[PageText], settings: _Env, out: Path | None, index: int
+    model: str, pages: list[PageText], settings: EvalEnv, out: Path | None, index: int
 ) -> Row:
     client = genai.Client(
         enterprise=True,
         project=settings.google_cloud_project,
         location=settings.google_cloud_location,
     )
-    recorder = _Recorder(GeminiModelClient(client, model))
+    recorder = Recorder(GeminiModelClient(client, model))
     analyzer = GeminiAnalyzer(recorder, model)
     request = AnalyzeRequest(fileName="test.pdf", pages=pages)
     started = time.monotonic()
@@ -151,7 +93,7 @@ async def run_once(
         recorder.output_tokens,
         counts,
         warnings,
-        checks_for_the_test_contract(result),
+        {check.name: check.holds(result) for check in CONTRACT_CASE.checks},
     )
 
 
@@ -183,7 +125,7 @@ async def main(argv: Sequence[str] | None = None) -> int:
     else:
         out = None
 
-    settings = _Env()
+    settings = EvalEnv()
     pages = repeat_pages(read_pages(args.pages_file), args.repeat)
     empty = [page.number for page in pages if not page.text.strip()]
     write(f"pages={len(pages)} pages_without_text={empty or '-'}")

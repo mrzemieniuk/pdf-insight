@@ -1,0 +1,3 @@
+Czytelnik może wypożyczyć jednocześnie do pięciu książek. Okres wypożyczenia ustala bibliotekarz, w zależności od dostępności egzemplarzy. Książki oznaczone czerwoną naklejką można czytać wyłącznie na miejscu.
+
+Osoby korzystające z czytelni zachowują ciszę i nie wnoszą napojów ani jedzenia. Zniszczenie lub zgubienie książki należy zgłosić bibliotekarzowi, który wskaże dalsze postępowanie.

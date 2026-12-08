@@ -131,7 +131,7 @@ Kryteria: dokument 100+ stron mieści się w 30 s (sprawdzone na produkcji: 130 
 
 Zmergowany jako PR #12; `Deploy backend` z limitem 27 s przeszedł razem z testem dymnym.
 
-#### Etap 7b: F-09, historia 🔄
+#### Etap 7b: F-09, historia ✅
 
 Decyzje i uzasadnienia: ADR 0011.
 
@@ -139,9 +139,16 @@ Decyzje i uzasadnienia: ADR 0011.
 
 Kryteria: wpis przeżywa odświeżenie strony i otwiera się bez połączenia z backendem; uszkodzony lub niedostępny magazyn nie psuje analizy.
 
-#### Etap 7c: evale i raport ⬜
+Zmergowany jako PR #13; zapis, odświeżenie i otwarcie bez żądania do API sprawdzone na produkcji.
 
-- Evale: `backend/tests/evals/` uruchamiane ręcznie na prawdziwym modelu, przypadki E-01…E-12 poniżej, raport w README
+#### Etap 7c: evale i raport 🔄
+
+Decyzje i wyniki: ADR 0012.
+
+- 9 fikcyjnych dokumentów w `fixtures/evals/` plus testowy PDF z zadania (`--contract`), sprawdzenia oparte na wartościach, 5 przebiegów na przypadek, raport z odsetkiem zaliczeń i czasem
+- Testy samych sprawdzeń w CI (bez modelu)
+- Jedna iteracja promptu: `analyze_v2` (niejednoznaczna data nie jest zgadywana), pomiar przed i po
+- Raport w README
 
 Kryteria: evale przechodzą lub odchylenia są opisane.
 
