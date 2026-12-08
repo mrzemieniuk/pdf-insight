@@ -1,0 +1,46 @@
+{
+  "document": {
+    "fileName": "skan.pdf",
+    "pages": 1,
+    "language": "pl",
+    "type": "inne",
+    "title": null,
+    "date": null,
+    "extra": "ignored"
+  },
+  "summary": "Dokument zawiera niewiele informacji.",
+  "keyPoints": [
+    "Brak tytułu",
+    "Brak daty",
+    "Brak kwot"
+  ],
+  "entities": {
+    "organizations": [],
+    "people": []
+  },
+  "amounts": [],
+  "dates": [],
+  "keywords": [],
+  "warnings": [
+    {
+      "code": "FUTURE_CODE_V2",
+      "detail": "unknown code is allowed"
+    }
+  ],
+  "meta": {
+    "model": "example-model",
+    "promptVersion": "analyze_v2",
+    "processedAt": "2027-01-01T00:00:00Z",
+    "durationMs": 0,
+    "chunks": 1,
+    "attempts": 1,
+    "tokens": 123
+  },
+  "futureField": {
+    "anything": [
+      1,
+      2,
+      3
+    ]
+  }
+}

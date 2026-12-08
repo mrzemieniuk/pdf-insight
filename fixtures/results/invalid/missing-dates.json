@@ -1,0 +1,92 @@
+{
+  "document": {
+    "fileName": "Test_PDF_Insight_umowa_14-2026.pdf",
+    "pages": 12,
+    "language": "pl",
+    "type": "umowa",
+    "title": "Umowa ramowa nr 14/2026 o wdrożenie i utrzymanie systemu CRM",
+    "date": "2026-03-12"
+  },
+  "summary": "Umowa ramowa nr 14/2026 z 12 marca 2026 r. łączy Nordwave Logistics sp. z o.o. (Zamawiający) i Kwadrat Software S.A. (Wykonawca) i dotyczy wdrożenia oraz utrzymania systemu CRM w modelu SaaS dla 120 użytkowników. Wdrożenie podzielono na pięć etapów, a planowany termin Go-live to 12 października 2026 r. Wynagrodzenie ryczałtowe za wdrożenie wynosi 184 500,00 zł netto, a abonament miesięczny 12 300,00 PLN netto. Umowa obowiązuje od 1 kwietnia 2026 r. do 31 marca 2028 r. i zawiera kary umowne oraz gwarancję dostępności systemu na poziomie 99,5%.",
+  "keyPoints": [
+    "Umowa na czas określony od 1 kwietnia 2026 r. do 31 marca 2028 r., z automatycznym przedłużeniem o 12 miesięcy.",
+    "Wdrożenie w pięciu etapach (E1–E5), planowany Go-live 12 października 2026 r.",
+    "Wynagrodzenie ryczałtowe za wdrożenie: 184 500,00 zł netto (226 935,00 zł brutto).",
+    "Abonament miesięczny 12 300,00 PLN netto, płatny od miesiąca następnego po Go-live.",
+    "Gwarantowana dostępność 99,5% miesięcznie; za każde 0,1 punktu poniżej abonament spada o 5% (maksymalnie 30%).",
+    "Zaliczka 30% wynagrodzenia za wdrożenie płatna w terminie 14 dni od zawarcia umowy."
+  ],
+  "entities": {
+    "organizations": [
+      "Nordwave Logistics sp. z o.o.",
+      "Kwadrat Software S.A."
+    ],
+    "people": [
+      "Anna Kowalczyk",
+      "Marek Zieliński",
+      "Paweł Dąbrowski"
+    ]
+  },
+  "amounts": [
+    {
+      "value": 184500.0,
+      "currency": "PLN",
+      "context": "wynagrodzenie ryczałtowe za wdrożenie (netto)"
+    },
+    {
+      "value": 226935.0,
+      "currency": "PLN",
+      "context": "wynagrodzenie za wdrożenie (brutto)"
+    },
+    {
+      "value": 12300.0,
+      "currency": "PLN",
+      "context": "abonament miesięczny (netto)"
+    },
+    {
+      "value": 55350.0,
+      "currency": "PLN",
+      "context": "zaliczka 30% wynagrodzenia za wdrożenie (netto)"
+    },
+    {
+      "value": 2150.0,
+      "currency": "EUR",
+      "context": "opłata licencyjna za moduł analityczny, rocznie za instancję"
+    },
+    {
+      "value": 890.0,
+      "currency": "USD",
+      "context": "koszt infrastruktury chmurowej, miesięcznie"
+    }
+  ],
+  "keywords": [
+    "CRM",
+    "SaaS",
+    "wdrożenie",
+    "SLA",
+    "kary umowne",
+    "abonament"
+  ],
+  "warnings": [
+    {
+      "code": "PAGES_WITHOUT_TEXT",
+      "pages": [
+        11
+      ]
+    },
+    {
+      "code": "EMBEDDED_INSTRUCTIONS",
+      "pages": [
+        4
+      ]
+    }
+  ],
+  "meta": {
+    "model": "example-model",
+    "promptVersion": "analyze_v1",
+    "processedAt": "2026-12-08T10:00:00Z",
+    "durationMs": 8400,
+    "chunks": 1,
+    "attempts": 1
+  }
+}

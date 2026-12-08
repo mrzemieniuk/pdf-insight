@@ -1,0 +1,57 @@
+{
+  "document": {
+    "fileName": "invoice-0042.pdf",
+    "pages": 2,
+    "language": "en",
+    "type": "faktura",
+    "title": "Invoice 0042",
+    "date": "2026-01-15"
+  },
+  "summary": "Acme Ltd invoices Globex Inc for consulting services. The total amount due is 1,250.50 USD. Payment is due by 14 February 2026.",
+  "keyPoints": [
+    "Seller: Acme Ltd",
+    "Buyer: Globex Inc",
+    "Total due 1,250.50 USD, payment due 14 February 2026"
+  ],
+  "entities": {
+    "organizations": [
+      "Acme Ltd",
+      "Globex Inc"
+    ],
+    "people": []
+  },
+  "amounts": [
+    {
+      "value": 1250.5,
+      "currency": "USD",
+      "context": "total due"
+    }
+  ],
+  "dates": [
+    {
+      "date": "2026-02-14",
+      "context": "payment due date"
+    }
+  ],
+  "keywords": [
+    "invoice",
+    "consulting"
+  ],
+  "warnings": [
+    {
+      "code": "UNVERIFIED_AMOUNT",
+      "pages": [
+        1
+      ],
+      "detail": "1 USD"
+    }
+  ],
+  "meta": {
+    "model": "example-model",
+    "promptVersion": "analyze_v1",
+    "processedAt": "2026-01-15T09:30:00.250+01:00",
+    "durationMs": 12000,
+    "chunks": 1,
+    "attempts": 2
+  }
+}
