@@ -6,7 +6,7 @@ Status: ⬜ do zrobienia · 🔄 w toku · ✅ zrobione
 
 ## Etapy
 
-### Etap 0: Fundamenty 🔄
+### Etap 0: Fundamenty ✅
 
 Branch `stage/0-foundation`.
 
@@ -16,9 +16,9 @@ Branch `stage/0-foundation`.
 
 Kryteria: dokumenty spójne z briefem; `.env` ignorowany przez git; brak kodu.
 
-Praca zrobiona i sprawdzona; czeka na review i merge. Po merge status zmienia się na ✅.
+Zmergowany jako PR #1.
 
-### Etap 1: Szkielet frontendu i deploy na Pages ⬜
+### Etap 1: Szkielet frontendu i deploy na Pages 🔄
 
 - Vite 8 + React 19.3 + TypeScript 6.0 `strict` (nie 7.x: typescript-eslint wspiera TS < 6.1), ESLint (zakaz `any`, `console.log`), Prettier, Vitest
 - `base: '/pdf-insight/'`, struktura `components/ lib/ api/`
