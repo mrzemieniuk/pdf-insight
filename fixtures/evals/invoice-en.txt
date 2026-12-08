@@ -1,0 +1,19 @@
+INVOICE No. INV-2026-0412
+
+Issued: 2 March 2026
+Payment due: 1 April 2026
+
+Supplier: Northfield Components Ltd, 14 Mill Lane, Leeds
+Customer: Harbor & Pike GmbH, Hafenstrasse 7, Hamburg
+
+Description                         Quantity   Unit price     Amount
+Precision bearings, type R-40            200     12.00 EUR   2,400.00 EUR
+Steel housings, type H-9                  60     30.00 EUR   1,800.00 EUR
+Delivery and packaging                     1    600.00 EUR     600.00 EUR
+
+Subtotal (net)                                               4,800.00 EUR
+VAT 21%                                                      1,008.00 EUR
+Total due                                                    5,808.00 EUR
+
+Late payment interest: 1.5% per month on the amount overdue.
+Bank details will be sent separately by e-mail on request.

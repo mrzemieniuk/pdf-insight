@@ -1,0 +1,14 @@
+RAPORT KWARTALNY: RUCH NA STRONIE INTERNETOWEJ, III KWARTAŁ 2025
+
+Opracował: Karol Wójcik, dział analiz
+Data publikacji: 14 października 2025 r.
+
+W trzecim kwartale 2025 liczba użytkowników strony wzrosła o 12% w porównaniu z kwartałem poprzednim. Odnotowano 48 000 sesji, a średni czas sesji wyniósł 3,2 minuty. Najwięcej ruchu pochodziło z wyszukiwarki (61%), następnie z wejść bezpośrednich (24%).
+Zestawienie miesięczne
+
+Miesiąc          Sesje     Użytkownicy
+lipiec 2025      14 200       9 100
+sierpień 2025    15 300       9 800
+wrzesień 2025    18 500      11 400
+
+Wskaźnik odrzuceń spadł z 52% do 47%. Zespół zaleca dalszą rozbudowę treści w kategorii poradników oraz skrócenie czasu ładowania strony głównej.
