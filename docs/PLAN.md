@@ -156,9 +156,9 @@ Zmergowany jako PR #14. `analyze_v2` sprawdzony na produkcji po deployu (`prompt
 
 ### Etap 8: Oddanie 🔄
 
-Etap podzielony na trzy PR-y; 8a i 8b zabezpieczają to, co jest oceniane, a OCR jest opcjonalny.
+Etap podzielony na trzy PR-y: przegląd bezpieczeństwa, OCR i dokumenty oddania.
 
-#### Etap 8a: przegląd bezpieczeństwa 🔄
+#### Etap 8a: przegląd bezpieczeństwa ✅
 
 Wyniki: `docs/SECURITY.md`.
 
@@ -169,17 +169,26 @@ Wyniki: `docs/SECURITY.md`.
 
 Kryteria: każde ryzyko z tabeli ma zabezpieczenie i sprawdzenie, a odchylenia są opisane.
 
-#### Etap 8b: dokumenty oddania ⬜
+Zmergowany jako PR #15; nagłówki `nosniff` i `no-store` sprawdzone na produkcji.
 
-- README końcowe (demo, zrzut ekranu, architektura, decyzje, uruchomienie, zmienne, ograniczenia, tabela F-01…F-10)
-- `AI_LOG.md`: redakcja pod wymagania briefu, `docs/CODE_TOUR.md` (ścieżka żądania z plikami i uzasadnieniem)
-- Zamknięcie otwartych kwestii, końcowy test akceptacyjny na produkcji
+#### Etap 8b: OCR w przeglądarce (F-10) 🔄
+
+Decyzje i wyniki: ADR 0013. Zmiana podejścia względem planu: OCR w przeglądarce (tesseract.js), a nie obraz do Gemini, więc obraz strony nie opuszcza przeglądarki.
+
+- Strony bez tekstu (najwyżej 5) renderowane przez pdf.js i rozpoznawane w workerze (polski i angielski), pliki silnika serwowane z naszej strony (bez CDN)
+- Backend: opcjonalne `ocr` na stronie, znacznik w prompcie i ostrzeżenie `OCR_USED`
+- Postęp w interfejsie (pobranie modułu, rozpoznawanie stron), informacja o prywatności
+- Sprawdzone w przeglądarce na syntetycznych skanach i na stronie 11 testowego PDF-a (E-02 częściowo)
+
+Kryteria: skan jest odczytany w przeglądarce, obrazy nie są wysyłane, a wynik ma ostrzeżenie `OCR_USED`.
+
+#### Etap 8c: dokumenty oddania ⬜
+
+- README końcowe (demo, zrzut ekranu z PNG od programisty, tabela F-01…F-10, tabela zmiennych, decyzje i diagram)
+- `AI_LOG.md`: podsumowanie na górze, spójność całego pliku; wiersz o OCR w `docs/SECURITY.md`
+- Pomiar pobrania modułu OCR na produkcji, końcowy test akceptacyjny z walidacją pobranego JSON-a schematem Pydantic, zamknięcie otwartych kwestii
 
 Kryteria: lista „Do przesłania” z briefu kompletna.
-
-#### Etap 8c: F-10 OCR (opcjonalnie) ⬜
-
-- OCR przez obraz strony wysyłany do Gemini, tylko jeśli zostanie czas; zmienia przepływ danych (obraz strony opuszcza przeglądarkę), więc wymaga osobnej decyzji
 
 ## Przypadki testowe z testowego PDF-u
 

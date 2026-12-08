@@ -22,7 +22,7 @@ export const API_MESSAGES: Record<ApiErrorCode, string> = {
   INVALID_REQUEST: 'Nie udało się przygotować dokumentu do analizy. Spróbuj z innym plikiem.',
   PAYLOAD_TOO_LARGE: 'Dokument jest za duży, żeby go przeanalizować.',
   NO_TEXT:
-    'W tym dokumencie nie ma tekstu, który można odczytać. Skany bez warstwy tekstowej nie są jeszcze obsługiwane.',
+    'Z tego dokumentu nie udało się odczytać żadnego tekstu. Jeśli to skan, jest zbyt słabej jakości, żeby go rozpoznać, albo ma więcej stron niż limit rozpoznawania.',
   RATE_LIMITED: 'Zbyt wiele analiz w krótkim czasie. Odczekaj chwilę i spróbuj ponownie.',
   AI_INVALID_RESPONSE: 'Model zwrócił niepoprawną odpowiedź. Spróbuj ponownie.',
   AI_UNAVAILABLE: 'Usługa analizy jest chwilowo niedostępna. Spróbuj ponownie za chwilę.',
@@ -37,7 +37,10 @@ export const API_MESSAGES: Record<ApiErrorCode, string> = {
 
 /** Polish descriptions of the warning codes. An unknown code is shown with GENERIC_WARNING. */
 export const WARNING_MESSAGES: Record<string, string> = {
-  PAGES_WITHOUT_TEXT: 'Te strony nie mają warstwy tekstowej, więc nie zostały przeanalizowane',
+  PAGES_WITHOUT_TEXT:
+    'Z tych stron nie udało się odczytać tekstu (skan zbyt słabej jakości albo ponad limit stron rozpoznawania), więc nie zostały przeanalizowane',
+  OCR_USED:
+    'Tekst z tych stron został rozpoznany z obrazu (OCR) i może zawierać błędy odczytu, więc warto sprawdzić zawarte w nim liczby i daty',
   EMBEDDED_INSTRUCTIONS:
     'W tekście znaleziono polecenia skierowane do AI. Zostały zignorowane i nie wpłynęły na wynik',
   UNVERIFIED_AMOUNT: 'Nie udało się potwierdzić kwoty w tekście dokumentu',

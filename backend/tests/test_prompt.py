@@ -98,3 +98,22 @@ def test_the_repair_message_lists_the_problems() -> None:
     assert "- keyPoints: at least 3 items" in message
     assert "- summary: required" in message
     assert "JSON" in message
+
+
+def test_a_page_read_by_ocr_is_marked_in_the_message_and_a_normal_page_is_not() -> None:
+    ocr_page = PageText(number=2, text="Abonament 13 100 zł", ocr=True)
+    prompt = build_prompt([PageText(number=1, text="Zwykły tekst"), ocr_page])
+    assert "[page 1]\nZwykły tekst" in prompt.document_message
+    assert "[page 2, text recognised by OCR" in prompt.document_message
+    assert "may contain reading errors" in prompt.document_message
+
+
+def test_the_ocr_marker_is_not_in_the_system_instruction() -> None:
+    prompt = build_prompt([PageText(number=1, text="tekst", ocr=True)])
+    assert "recognised by OCR" not in prompt.system_instruction
+
+
+def test_an_empty_page_is_never_marked_as_ocr() -> None:
+    prompt = build_prompt([PageText(number=1, text="  ", ocr=True)])
+    assert NO_TEXT_MARKER in prompt.document_message
+    assert "OCR" not in prompt.document_message

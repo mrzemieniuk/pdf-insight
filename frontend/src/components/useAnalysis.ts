@@ -33,11 +33,21 @@ export function useAnalysis(options: AnalysisOptions = {}): Analysis {
     try {
       if (pages.current === null) {
         setState({ kind: 'extracting', fileName: chosen.name, done: 0, total: 0 });
+        let reading = { done: 0, total: 0 };
         const extracted = await extractPdf(chosen, {
           onProgress: (done, total) => {
+            reading = { done, total };
             if (current()) {
-              setState({ kind: 'extracting', fileName: chosen.name, done, total });
+              setState({ kind: 'extracting', fileName: chosen.name, ...reading });
             }
+          },
+          // Pages without a text layer are read by OCR in this browser: the images stay here.
+          ocr: {
+            onStatus: (ocr) => {
+              if (current()) {
+                setState({ kind: 'extracting', fileName: chosen.name, ...reading, ocr });
+              }
+            },
           },
         });
         if (!current()) {
@@ -47,7 +57,9 @@ export function useAnalysis(options: AnalysisOptions = {}): Analysis {
           setState({ kind: 'error', fileName: chosen.name, message: API_MESSAGES.NO_TEXT });
           return;
         }
-        pages.current = extracted.pages.map(({ number, text }) => ({ number, text }));
+        pages.current = extracted.pages.map(({ number, text }) =>
+          extracted.ocrPages.includes(number) ? { number, text, ocr: true } : { number, text },
+        );
       }
       setState({ kind: 'analyzing', fileName: chosen.name });
       const result = await analyzePages(chosen.name, pages.current);

@@ -53,6 +53,9 @@ describe('history in the app', () => {
       pages: [{ number: 1, text: 'Tekst.' }],
       emptyPages: [],
       charCount: 6,
+      ocrPages: [],
+      ocrFailedPages: [],
+      ocrSkippedPages: [],
     });
   });
 

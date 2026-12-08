@@ -6,9 +6,18 @@
 import { cleanPages, type RawItem, type RawPage } from './cleanup.ts';
 import { ExtractionError, isExtractionError } from './errors.ts';
 import { validatePdfFile, type FileLike } from './file.ts';
-import { EXTRACTION_TIMEOUT_MS, MAX_PAGES, MAX_TEXT_CHARS } from './limits.ts';
+import {
+  EXTRACTION_TIMEOUT_MS,
+  MAX_PAGES,
+  MAX_TEXT_CHARS,
+  OCR_DPI,
+  OCR_MAX_SIDE_PX,
+} from './limits.ts';
+import { recognizePages, type OcrEngine, type OcrStatus, type PageImage } from './ocr.ts';
+import { createBundledOcrEngine } from './ocrEngine.ts';
 
 export type PdfjsApi = typeof import('pdfjs-dist');
+type PdfDocument = Awaited<ReturnType<PdfjsApi['getDocument']>['promise']>;
 
 export interface ExtractedPage {
   number: number;
@@ -22,10 +31,25 @@ export interface ExtractionResult {
   emptyPages: number[];
   /** Total characters of the cleaned text. */
   charCount: number;
+  /** Pages whose text was read from an image by OCR (their text is in `pages`). */
+  ocrPages: number[];
+  /** Scans that OCR tried and could not read. They stay in `emptyPages`. */
+  ocrFailedPages: number[];
+  /** Scans left out because there were more than the OCR limit. They stay in `emptyPages`. */
+  ocrSkippedPages: number[];
 }
 
 export interface ExtractableFile extends FileLike {
   arrayBuffer(): Promise<ArrayBuffer>;
+}
+
+export interface OcrOptions {
+  onStatus?: (status: OcrStatus) => void;
+  maxPages?: number;
+  pageTimeoutMs?: number;
+  /** Replaces the bundled engine and the rendering of pages. Tests use fakes. */
+  engine?: () => Promise<OcrEngine>;
+  render?: (doc: PdfDocument, pageNumber: number) => Promise<PageImage>;
 }
 
 export interface ExtractOptions {
@@ -36,6 +60,8 @@ export interface ExtractOptions {
   maxTextChars?: number;
   /** Replaces the bundled pdf.js. Tests use the Node build. */
   loadPdfjs?: () => Promise<PdfjsApi>;
+  /** Read pages without a text layer by OCR. Without it they stay empty. */
+  ocr?: OcrOptions;
 }
 
 /**
@@ -69,13 +95,18 @@ function toRawItems(items: readonly unknown[]): RawItem[] {
   return raw;
 }
 
+interface TextPass {
+  doc: PdfDocument;
+  result: ExtractionResult;
+}
+
 async function readPages(
   pdfjs: PdfjsApi,
   data: Uint8Array,
   options: Required<Pick<ExtractOptions, 'maxPages' | 'maxTextChars'>> &
     Pick<ExtractOptions, 'onProgress'>,
   register: (destroy: () => void) => void,
-): Promise<ExtractionResult> {
+): Promise<TextPass> {
   const task = pdfjs.getDocument({
     data,
     enableXfa: false,
@@ -106,9 +137,92 @@ async function readPages(
     throw new ExtractionError('TEXT_TOO_LONG');
   }
   return {
-    pages: texts.map((text, index) => ({ number: index + 1, text })),
-    emptyPages: texts.flatMap((text, index) => (text === '' ? [index + 1] : [])),
+    doc,
+    result: {
+      pages: texts.map((text, index) => ({ number: index + 1, text })),
+      emptyPages: texts.flatMap((text, index) => (text === '' ? [index + 1] : [])),
+      charCount,
+      ocrPages: [],
+      ocrFailedPages: [],
+      ocrSkippedPages: [],
+    },
+  };
+}
+
+/**
+ * Renders one page to a canvas at about 200 dpi. Annotations are switched off: only the page
+ * content is drawn, and nothing in the PDF can run (ADR 0008).
+ */
+async function renderPage(
+  pdfjs: PdfjsApi,
+  doc: PdfDocument,
+  pageNumber: number,
+): Promise<HTMLCanvasElement> {
+  const page = await doc.getPage(pageNumber);
+  try {
+    const natural = page.getViewport({ scale: 1 });
+    const scale = Math.min(OCR_DPI / 72, OCR_MAX_SIDE_PX / Math.max(natural.width, natural.height));
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    await page.render({ canvas, viewport, annotationMode: pdfjs.AnnotationMode.DISABLE }).promise;
+    return canvas;
+  } finally {
+    page.cleanup();
+  }
+}
+
+/** Reads the pages without text with OCR and puts the text into the result. */
+async function applyOcr(
+  pdfjs: PdfjsApi,
+  pass: TextPass,
+  ocr: OcrOptions,
+  maxTextChars: number,
+): Promise<ExtractionResult> {
+  const { doc, result } = pass;
+  const run = await recognizePages({
+    pages: result.emptyPages,
+    engine:
+      ocr.engine ??
+      (() =>
+        createBundledOcrEngine((progress) => {
+          ocr.onStatus?.({ phase: 'loading', progress });
+        })),
+    render: (pageNumber) =>
+      ocr.render ? ocr.render(doc, pageNumber) : renderPage(pdfjs, doc, pageNumber),
+    release: (image) => {
+      if (typeof HTMLCanvasElement !== 'undefined' && image instanceof HTMLCanvasElement) {
+        image.width = 0; // frees the pixel memory of a page we are done with
+        image.height = 0;
+      }
+    },
+    onStatus: ocr.onStatus,
+    maxPages: ocr.maxPages,
+    pageTimeoutMs: ocr.pageTimeoutMs,
+  });
+  if (run.texts.size === 0) {
+    return {
+      ...result,
+      ocrFailedPages: run.failed,
+      ocrSkippedPages: run.skipped,
+    };
+  }
+  const pages = result.pages.map((page) => {
+    const text = run.texts.get(page.number);
+    return text === undefined ? page : { number: page.number, text };
+  });
+  const charCount = pages.reduce((sum, page) => sum + page.text.length, 0);
+  if (charCount > maxTextChars) {
+    throw new ExtractionError('TEXT_TOO_LONG');
+  }
+  return {
+    pages,
+    emptyPages: result.emptyPages.filter((number) => !run.texts.has(number)),
     charCount,
+    ocrPages: [...run.texts.keys()].sort((a, b) => a - b),
+    ocrFailedPages: run.failed,
+    ocrSkippedPages: run.skipped,
   };
 }
 
@@ -141,12 +255,13 @@ export async function extractPdf(
     const data = new Uint8Array(await file.arrayBuffer());
     pdfjs = await (options.loadPdfjs ?? loadBundledPdfjs)();
 
+    const maxTextChars = options.maxTextChars ?? MAX_TEXT_CHARS;
     const work = readPages(
       pdfjs,
       data,
       {
         maxPages: options.maxPages ?? MAX_PAGES,
-        maxTextChars: options.maxTextChars ?? MAX_TEXT_CHARS,
+        maxTextChars,
         onProgress: options.onProgress,
       },
       (destroy) => destroyers.push(destroy),
@@ -160,7 +275,12 @@ export async function extractPdf(
         options.timeoutMs ?? EXTRACTION_TIMEOUT_MS,
       );
     });
-    return await Promise.race([work, timeout]);
+    const pass = await Promise.race([work, timeout]);
+    clearTimeout(timer); // the time limit is for reading the text; OCR has its own limits
+    if (options.ocr !== undefined && pass.result.emptyPages.length > 0) {
+      return await applyOcr(pdfjs, pass, options.ocr, maxTextChars);
+    }
+    return pass.result;
   } catch (error) {
     throw toExtractionError(error, pdfjs);
   } finally {

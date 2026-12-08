@@ -10,6 +10,8 @@ export const REQUEST_TIMEOUT_MS = 35_000;
 export interface PageText {
   number: number;
   text: string;
+  /** Set only for pages whose text was recognised from an image (OCR). */
+  ocr?: boolean;
 }
 
 export interface AnalyzeOptions {

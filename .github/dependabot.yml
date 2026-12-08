@@ -20,6 +20,12 @@ updates:
       dev-tooling:
         dependency-type: development
         update-types: [minor, patch]
+      # The engine, its core and the language data are versioned together (ADR 0013): one PR.
+      ocr:
+        patterns:
+          - "tesseract.js"
+          - "tesseract.js-core"
+          - "@tesseract.js-data/*"
   - package-ecosystem: uv
     directory: /backend
     schedule:

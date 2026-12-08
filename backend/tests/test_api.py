@@ -172,3 +172,21 @@ def test_wrong_method_is_a_formatted_405(client: TestClient) -> None:
 @pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
 def test_api_documentation_is_disabled(client: TestClient, path: str) -> None:
     assert_error(client.get(path), 404, ErrorCode.NOT_FOUND)
+
+
+def test_a_request_without_the_ocr_field_still_works_and_the_field_is_optional(
+    client: TestClient,
+) -> None:
+    body = valid_request()
+    assert all("ocr" not in page for page in body["pages"])
+    assert client.post("/api/analyze", json=body).status_code == 200
+    with_flag = {**body, "pages": [{**page, "ocr": True} for page in body["pages"]]}
+    assert client.post("/api/analyze", json=with_flag).status_code == 200
+
+
+def test_the_ocr_field_must_be_a_boolean(client: TestClient) -> None:
+    body = valid_request()
+    body["pages"][0]["ocr"] = "tak"
+    response = client.post("/api/analyze", json=body)
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "INVALID_REQUEST"

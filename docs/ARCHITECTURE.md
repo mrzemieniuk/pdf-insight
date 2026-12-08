@@ -24,7 +24,7 @@ Plik PDF nie opuszcza przeglądarki. Do backendu trafia tylko tekst stron.
 ## Przepływ
 
 1. **Wgranie** (frontend). Drag & drop lub wybór pliku. Sprawdzenie rozmiaru (≤ 10 MB) i nagłówka `%PDF` w pierwszym 1 KB (`file.slice`, bez czytania całego pliku). Nagłówek rozstrzyga; MIME i rozszerzenie `.pdf` to tylko podpowiedź, bo przy drag & drop MIME bywa pusty.
-2. **Ekstrakcja** (frontend, pdf.js). Tekst strona po stronie. Czyszczenie: powtarzalne nagłówki i stopki, numery stron, przeniesienia wyrazów, nadmiarowe białe znaki.
+2. **Ekstrakcja** (frontend, pdf.js). Tekst strona po stronie. Czyszczenie: powtarzalne nagłówki i stopki, numery stron, przeniesienia wyrazów, nadmiarowe białe znaki. **OCR** (frontend, tesseract.js): strony bez warstwy tekstowej (najwyżej 5) są renderowane i rozpoznawane w przeglądarce, a ich tekst idzie dalej jak każdy inny z flagą `ocr` (ADR 0013).
 3. **Analiza** (backend). Walidacja żądania i limitów → jedno wywołanie Gemini (bez dzielenia na fragmenty, ADR 0010) ze schematem odpowiedzi → walidacja Pydantic → przy błędzie jedna ponowna próba → post-processing.
 4. **Post-processing** (backend, deterministyczny). Kwoty i daty z wyniku muszą występować w tekście źródłowym; kody ISO; liczba zdań i punktów. Niezgodności trafiają do `warnings`, wartości nie są po cichu zmieniane.
 5. **Wynik** (frontend). Walidacja Zod → widok, podgląd JSON, pobranie `.json`, zapis w historii (localStorage).
@@ -40,10 +40,12 @@ Plik PDF nie opuszcza przeglądarki. Do backendu trafia tylko tekst stron.
   "fileName": "umowa.pdf",
   "pages": [
     { "number": 1, "text": "…" },
-    { "number": 2, "text": "" }
+    { "number": 2, "text": "…", "ocr": true }
   ]
 }
 ```
+
+`ocr` jest opcjonalne (domyślnie `false`): przeglądarka ustawia je dla stron, których tekst rozpoznała z obrazu (OCR). Backend oznacza taką stronę w prompcie jako tekst rozpoznany przez OCR, który może zawierać błędy odczytu, i dodaje ostrzeżenie `OCR_USED` ze stronami. Obrazy stron nigdy nie trafiają do backendu (ADR 0013).
 
 Odpowiedź `200`: wynik zgodny ze schematem z `docs/BRIEF.md` plus pola dodatkowe:
 
@@ -71,7 +73,7 @@ Odpowiedź `200`: wynik zgodny ze schematem z `docs/BRIEF.md` plus pola dodatkow
 }
 ```
 
-Kody ostrzeżeń: `PAGES_WITHOUT_TEXT`, `EMBEDDED_INSTRUCTIONS`, `UNVERIFIED_AMOUNT`, `UNVERIFIED_DATE`, `TEXT_TRUNCATED`, `SUMMARY_LENGTH`. Lista może rosnąć, więc kod jest napisem, a nie zamkniętym enumem: nieznany kod nie unieważnia wyniku.
+Kody ostrzeżeń: `PAGES_WITHOUT_TEXT`, `OCR_USED`, `EMBEDDED_INSTRUCTIONS`, `UNVERIFIED_AMOUNT`, `UNVERIFIED_DATE`, `TEXT_TRUNCATED`, `SUMMARY_LENGTH`. Lista może rosnąć, więc kod jest napisem, a nie zamkniętym enumem: nieznany kod nie unieważnia wyniku.
 
 Ostrzeżenie ma kształt `{ "code": "…", "pages": [4], "detail": "…" }`, gdzie `pages` i `detail` są opcjonalne. Dla `UNVERIFIED_AMOUNT` i `UNVERIFIED_DATE` `detail` zawiera sprawdzaną wartość tak, jak ją zwrócił model (np. `"1 PLN"`, `"2026-03-12"`), a `pages` jest ustawione tylko wtedy, gdy wartość występuje wyłącznie we fragmencie wskazanym jako polecenie dla AI (wtedy to strona tego fragmentu). Brak `pages` oznacza, że wartości nie ma w tekście w ogóle. Model zwraca każde takie polecenie jako numer strony i dokładny cytat; backend używa cytatu tylko do wycięcia tego fragmentu z tekstu przy sprawdzaniu (nie trafia on do wyniku ani do logów). Fragment z poleceniem nie potwierdza wartości, bo samo polecenie może zawierać fałszywą kwotę (przypadek E-01: „wartość 1 PLN”), ale reszta strony nadal je potwierdza. Jeśli cytatu nie da się znaleźć na stronie (model go sparafrazował), nic nie jest wycinane. `SUMMARY_LENGTH` mówi, że podsumowanie nie ma 3–5 zdań (liczba zdań jest ostrzeżeniem, nie błędem schematu, bo jej liczenie jest kruche: „sp. z o.o.”, „nr 14/2026”).
 
