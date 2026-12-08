@@ -67,6 +67,10 @@ cd backend
 uv run python -m tests.evals.smoke /sciezka/do/stron.txt --models gemini-3.5-flash --out /sciezka/poza/repo
 ```
 
+## Deploy backendu
+
+Backend wdraża się na Cloud Run (`europe-central2`) automatycznie po merge'u zmian w `backend/` do `main` (workflow `deploy-backend.yml`: testy, build, skan Trivy, push do Artifact Registry, deploy, test dymny). Uwierzytelnienie przez Workload Identity Federation ograniczone do tego repozytorium i gałęzi `main`, bez kluczy. Jednorazową konfigurację projektu GCP robi skrypt `infra/setup-gcp.sh` (instrukcja w [infra/README.md](infra/README.md), decyzje w [ADR 0007](docs/adr/0007-deploy-cloud-run-wif.md)).
+
 ## Zmienne środowiskowe
 
 Wzory: [frontend/.env.example](frontend/.env.example), [backend/.env.example](backend/.env.example).
@@ -74,6 +78,8 @@ Wzory: [frontend/.env.example](frontend/.env.example), [backend/.env.example](ba
 ## Znane ograniczenia
 
 - Tekst dokumentu trafia do Gemini w Vertex AI. Google może logować prompty w celu wykrywania nadużyć (ADR 0002).
+- Publiczny endpoint płaci za model (około 4 centów za analizę). Chronią go limit żądań na adres, `max-instances=2` i `concurrency=2` na Cloud Run oraz alerty budżetu. Alerty tylko powiadamiają, nie wyłączają usługi; przy trwałym ataku z wielu adresów koszt może sięgać kilkudziesięciu dolarów na godzinę (ADR 0007).
+- Limit żądań działa w pamięci instancji, więc jest przybliżony.
 - Pozostałe ograniczenia uzupełniane w kolejnych etapach.
 
 ## Praca z AI
