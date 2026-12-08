@@ -28,3 +28,42 @@ export class ExtractionError extends Error {
 export function isExtractionError(error: unknown): error is ExtractionError {
   return error instanceof ExtractionError;
 }
+
+// Stable error codes of the analysis step: the codes of the backend (docs/ARCHITECTURE.md) plus
+// three that only the client can tell apart.
+export const API_ERROR_CODES = [
+  'INVALID_REQUEST',
+  'PAYLOAD_TOO_LARGE',
+  'NO_TEXT',
+  'RATE_LIMITED',
+  'AI_INVALID_RESPONSE',
+  'AI_UNAVAILABLE',
+  'AI_TIMEOUT',
+  'NOT_FOUND',
+  'METHOD_NOT_ALLOWED',
+  'INTERNAL_ERROR',
+  'NETWORK_ERROR',
+  'CLIENT_TIMEOUT',
+  'INVALID_RESPONSE',
+] as const;
+
+export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
+
+export function isApiErrorCode(value: unknown): value is ApiErrorCode {
+  return API_ERROR_CODES.some((code) => code === value);
+}
+
+export class ApiError extends Error {
+  readonly code: ApiErrorCode;
+
+  constructor(code: ApiErrorCode) {
+    // Like ExtractionError: only the code, never text from the document or the response.
+    super(code);
+    this.name = 'ApiError';
+    this.code = code;
+  }
+}
+
+export function isApiError(error: unknown): error is ApiError {
+  return error instanceof ApiError;
+}
