@@ -31,8 +31,10 @@ from pathlib import Path
 
 from google import genai
 
+from app import prompts
 from app.api.errors import AppError
 from app.api.models import AnalyzeRequest, PageText
+from app.llm import analyzer as analyzer_module
 from app.llm.analyzer import GeminiAnalyzer
 from app.llm.client import GeminiModelClient
 from tests.evals.cases import ALL_CASES, CONTRACT_CASE, Case, failed_checks
@@ -114,14 +116,28 @@ async def run_case(
     return records
 
 
+def _use_prompt_version(version: str) -> None:
+    """Point the backend at another prompt file for this run, to compare versions."""
+    if not (Path(prompts.__file__).with_name(f"{version}.md")).is_file():
+        raise SystemExit(f"No prompt file {version}.md in app/prompts")
+    vars(prompts)["PROMPT_VERSION"] = version
+    vars(analyzer_module)["PROMPT_VERSION"] = version  # the analyzer copies it into `meta`
+
+
 def write(line: str = "") -> None:
     sys.stdout.write(line + "\n")
+    sys.stdout.flush()
 
 
 async def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Eval run against the real model.")
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--model", default=None, help="model id (default: GEMINI_MODEL or flash)")
+    parser.add_argument(
+        "--prompt-version",
+        default=None,
+        help="prompt file to use, e.g. analyze_v1 (default: the version the backend uses)",
+    )
     parser.add_argument("--cases", default=None, help="comma-separated case ids (default: all)")
     parser.add_argument("--contract", type=Path, default=None, help="pages file of the test PDF")
     parser.add_argument("--out", type=Path, default=None)
@@ -149,6 +165,8 @@ async def main(argv: Sequence[str] | None = None) -> int:
             write("test-contract needs --contract PAGES_FILE.")
             return 2
 
+    if args.prompt_version is not None:
+        _use_prompt_version(args.prompt_version)
     env = EvalEnv()
     model = args.model or "gemini-3.5-flash"
     client = genai.Client(
@@ -156,7 +174,7 @@ async def main(argv: Sequence[str] | None = None) -> int:
     )
     analyzer = GeminiAnalyzer(GeminiModelClient(client, model), model)
 
-    write(f"model={model} runs={args.runs} cases={len(selected)}")
+    write(f"model={model} prompt={prompts.PROMPT_VERSION} runs={args.runs} cases={len(selected)}")
     collected: list[tuple[Case, list[RunRecord]]] = []
     for case in selected:
         source = args.contract if case.source is None else case.source
