@@ -24,8 +24,8 @@ def assert_error(response: Any, status: int, code: ErrorCode) -> None:
     assert response.json()["error"]["message"]
 
 
-def test_healthz(client: TestClient) -> None:
-    response = client.get("/healthz")
+def test_health(client: TestClient) -> None:
+    response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
 

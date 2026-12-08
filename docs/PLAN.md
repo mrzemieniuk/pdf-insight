@@ -46,7 +46,7 @@ Zmergowany jako PR #3; `Backend` jest wymaganym sprawdzeniem w rulesecie.
 
 Etap 3 podzielony na dwa PR-y: powłoka API nie potrzebuje GCP ani modelu.
 
-- FastAPI: `create_app(settings, analyzer)`, `GET /healthz`, `POST /api/analyze` (waliduje wejście i woła wstrzykiwany `Analyzer`; bez skonfigurowanego analizatora zwraca `503 AI_UNAVAILABLE`). Dokumentacja OpenAPI (`/docs`) wyłączona na publicznym demo
+- FastAPI: `create_app(settings, analyzer)`, `GET /health`, `POST /api/analyze` (waliduje wejście i woła wstrzykiwany `Analyzer`; bez skonfigurowanego analizatora zwraca `503 AI_UNAVAILABLE`). Dokumentacja OpenAPI (`/docs`) wyłączona na publicznym demo
 - `config.py` (pydantic-settings): brak konfiguracji zamyka aplikację (fail closed), żadnych wartości domyślnych produkcyjnych w kodzie
 - Limity: rozmiar body (także bez `Content-Length`), liczba stron, liczba znaków, rate limit w pamięci per IP (ostatni wpis `X-Forwarded-For`; założenie do sprawdzenia w Etapie 4 na wdrożonej usłudze)
 - Kody błędów z `ARCHITECTURE.md` plus `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `INTERNAL_ERROR`. Błędy walidacji FastAPI (domyślnie 422) mapowane na `400 INVALID_REQUEST`, bez odsyłania treści żądania
@@ -78,11 +78,11 @@ Decyzje i uzasadnienia: ADR 0007.
 
 - Wszystkie akcje zewnętrzne w workflow przypięte po pełnym SHA commita (po przejęciu tagów Trivy w marcu 2026), plus `.github/dependabot.yml` dla `github-actions`
 - `infra/setup-gcp.sh` (idempotentny, tryb `--dry-run`, uruchamia go programista): włączenie API, repozytorium Artifact Registry z polityką czyszczenia, konto uruchomieniowe `pdf-insight-api` (tylko `roles/aiplatform.user`) i konto deployu `pdf-insight-deployer`, Workload Identity Federation z warunkiem na repozytorium (po stałym numerze) i gałąź `main`, wyłączenie cache Vertex AI, budżet z alertami; na końcu wypisuje wartości sekretów GitHub. Instrukcja w `infra/README.md`
-- Workflow `deploy-backend.yml` (push do `main` zmieniający `backend/`, ręcznie): ruff, mypy, pytest › build obrazu › skan Trivy (HIGH i CRITICAL z poprawką blokują) › push (tag to SHA commita) › deploy na Cloud Run › test dymny (`/healthz`, CORS)
+- Workflow `deploy-backend.yml` (push do `main` zmieniający `backend/`, ręcznie): ruff, mypy, pytest › build obrazu › skan Trivy (HIGH i CRITICAL z poprawką blokują) › push (tag to SHA commita) › deploy na Cloud Run › test dymny (`/health`, CORS)
 - Cloud Run: `europe-central2`, `max-instances=2`, `min-instances=0`, `concurrency=2`, 1 CPU, 512 MiB, `--cpu-boost`, timeout 35 s, `--no-invoker-iam-check`
 - Po wdrożeniu, przez publiczny adres (`curl`): zimny start, CORS dla obcego originu, czy podrobiony `X-Forwarded-For` omija rate limit
 
-Kryteria: `/healthz` odpowiada z Cloud Run; CORS przepuszcza tylko domenę demo; zmierzony zimny start; `X-Forwarded-For` nie da się podrobić.
+Kryteria: `/health` odpowiada z Cloud Run (`/healthz` przechwytuje front Google); CORS przepuszcza tylko domenę demo; zmierzony zimny start; `X-Forwarded-For` nie da się podrobić.
 
 Do zrobienia przez programistę przed merge'em PR-a: uruchomić skrypt i wpisać sekrety GitHub; po merge'u: zmienna `VITE_API_URL`.
 

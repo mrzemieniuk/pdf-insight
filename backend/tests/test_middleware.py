@@ -101,7 +101,7 @@ def test_rate_limit_only_applies_to_analyze() -> None:
     client = TestClient(create_app(make_settings(rate_limit_per_minute=1), FakeAnalyzer()))
     assert client.post(URL, json=valid_request()).status_code == 200
     for _ in range(5):
-        assert client.get("/healthz").status_code == 200
+        assert client.get("/health").status_code == 200
 
 
 def test_rejected_requests_count_against_the_limit() -> None:
@@ -126,7 +126,7 @@ def test_other_origin_gets_no_cors_headers(client: TestClient) -> None:
 
 
 def test_no_wildcard_origin(client: TestClient) -> None:
-    response = client.get("/healthz", headers={"Origin": "https://evil.example"})
+    response = client.get("/health", headers={"Origin": "https://evil.example"})
     assert response.headers.get("access-control-allow-origin") != "*"
 
 
@@ -172,13 +172,13 @@ def test_error_responses_carry_cors_headers() -> None:
 
 
 def test_every_response_has_a_unique_request_id(client: TestClient) -> None:
-    ids = {client.get("/healthz").headers["x-request-id"] for _ in range(3)}
+    ids = {client.get("/health").headers["x-request-id"] for _ in range(3)}
     assert len(ids) == 3
     assert client.get("/nope").headers["x-request-id"]
 
 
 def test_client_cannot_choose_the_request_id(client: TestClient) -> None:
-    response = client.get("/healthz", headers={"X-Request-ID": "chosen-by-client"})
+    response = client.get("/health", headers={"X-Request-ID": "chosen-by-client"})
     assert response.headers["x-request-id"] != "chosen-by-client"
 
 
