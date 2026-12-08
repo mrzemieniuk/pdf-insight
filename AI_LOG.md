@@ -54,6 +54,7 @@ Twarde reguły z `CLAUDE.md` są też egzekwowane narzędziami (ESLint, mypy, te
 | 5 | Narzędzie do zapisu plików zamieniało `\u00ad`, `\u2028` i podobne sekwencje na niewidoczne znaki wprost w kodzie, co psuło wyrażenie regularne | Błąd parsowania przy lincie | Znaki specjalne zapisane jako jawne escape'y, a w testach przez `String.fromCharCode` |
 | 6 | Commit klienta API zrobiłem mimo błędu lintu: `npm run lint \| tail && git commit` zwraca kod wyjścia `tail`, więc potok ukrył porażkę | Przeczytałem wynik lintu po commicie | `fixup` i `rebase --autosquash` przed publikacją, a sprawdzanie kodu wyjścia bez potoku |
 | 6 | Napisałem niedokończony test „ignoruje wynik pliku, który nie jest już wybrany”: po wyborze pliku interfejs ukrywa strefę wgrywania, więc taka sytuacja nie występuje w tym ekranie | Przegląd własnego testu przed commitem | Test usunięty. Ochrona przed starym wynikiem została w hooku (`generation`), ale nie udaję, że ekran ją testuje |
+| 7a | W propozycji etapu oszacowałem, że map → reduce zmieści się w około 18 s (10 s fragmenty plus 8 s łączenie), czyli że dzielenie pomoże przy długich dokumentach. Pomiar pokazał, że szacunek pomijał rozrzut: pojedyncze wywołanie ma 11–25 s niezależnie od długości wejścia, a dwa etapy po sobie z takim ogonem są wolniejsze od jednego | Pomiar na prawdziwym modelu przed implementacją (11 wywołań na 11–132 stronach) | Zostaje jedno wywołanie, limit pojedynczego wywołania 27 s zamiast 24 s, a F-08 spełnione co do celu, nie co do litery (ADR 0010) |
 
 ## Dziennik etapów
 
@@ -137,3 +138,11 @@ Twarde reguły z `CLAUDE.md` są też egzekwowane narzędziami (ESLint, mypy, te
 - Dostępność: prawdziwy `<input type=file>` w etykiecie (klawiatura bez własnego kodu), fokus przenoszony na wynik lub błąd, test `axe-core` w stanie pustym, błędu i wyniku.
 - Sprawdzone: 209 testów frontendu, lint, typecheck, build. W przeglądarce (build produkcyjny z kopią CSP rozszerzoną tylko o adres serwera testowego pliku) i z lokalnym backendem na prawdziwym modelu: testowy PDF daje wynik w 15,5 s od wyboru pliku, z ostrzeżeniami o str. 11 (bez tekstu) i str. 4 (polecenia dla AI), bez naruszeń CSP; pobrany plik ma nazwę z dokumentu i poprawny JSON; przy 360 px brak przewijania w poziomie; po zatrzymaniu backendu jest komunikat o braku połączenia, a po jego uruchomieniu „Spróbuj ponownie” kończy się wynikiem.
 - **Niesprawdzone:** kontrast kolorów narzędziem (w jsdom `axe-core` go nie liczy; paleta dobrana ręcznie do WCAG AA), czytnik ekranu, przeciąganie pliku myszą w prawdziwej przeglądarce (test tylko zdarzeniami), działanie na produkcji (wymaga zmiennej `VITE_API_URL` i merge'u), zimny start backendu przy pierwszej analizie.
+
+### Etap 7a: Długie dokumenty (2026-12-08)
+
+- Zanim cokolwiek zmieniłem, zmierzyłem jedno wywołanie modelu na dokumentach syntetycznych (strony testowego PDF-a powtórzone i przenumerowane, tekst poza repozytorium) o 11, 44, 88, 110 i 132 stronach. Wynik w ADR 0010: długość wejścia prawie nie zmienia czasu, a rozrzut sięga 25 s, głównie przez tokeny myślenia. Z tego wzięła się decyzja, że dzielenie na fragmenty tu nie pomaga.
+- Sprawdziłem też `thinking_level=MINIMAL` jako sposób na ogon rozkładu: bez wyraźnej poprawy, a sprawdzenia E-01…E-12 przechodzą tak samo, więc ADR 0006 zostaje.
+- Zmiany w kodzie: limit pojedynczego wywołania 27 s, opcja `--repeat` w `smoke.py`, testy długiego dokumentu z atrapą modelu (132 strony: jedno wywołanie, ostatnia strona w prompcie, numery stron w ostrzeżeniach, szybki post-processing).
+- Sprawdzone na prawdziwym modelu przez `GeminiAnalyzer`: 144 strony w 19,0 s, ostrzeżenia z numerami stron z całego dokumentu. Na produkcji: dokument wygenerowany w przeglądarce, 130 stron, wynik w 9,6 s, bez błędów w konsoli.
+- **Niesprawdzone:** prawdziwy, zróżnicowany długi dokument (pomiary na powtórzonym tekście), więcej prób na ogonie rozkładu czasu, jakość wyniku na długim tekście (evale w 7c).

@@ -45,7 +45,7 @@ Pomiar na jednym dokumencie nie wyczerpuje oceny jakości (pełne evale w Etapie
 
 **Limity wyjścia** (wynik pomiaru): do 20 kwot i 15 dat w schemacie dla modelu (`maxItems`), a w prompcie polecenie wybierania kwot i dat, które mają znaczenie, oraz zakaz budowania daty z samego miesiąca lub roku. Schemat wyniku dopuszcza więcej (200 pozycji), bo ten limit dotyczy pracy modelu, a nie kontraktu.
 
-**Limity czasu:** budżet całego żądania 28 s (użytkownik czeka najwyżej 30 s), jedno wywołanie najwyżej 24 s, ponowna próba tylko gdy zostało co najmniej 12 s. Typowe wywołanie trwa 12 do 14 s, więc ponowna próba mieści się, gdy pierwsza odpowiedź jest błędna, ale przyszła szybko.
+**Limity czasu:** budżet całego żądania 28 s (użytkownik czeka najwyżej 30 s), jedno wywołanie najwyżej 27 s (24 s w pierwszej wersji; zmiana po pomiarze długich dokumentów w ADR 0010), ponowna próba tylko gdy zostało co najmniej 12 s. Typowe wywołanie trwa 12 do 14 s, więc ponowna próba mieści się, gdy pierwsza odpowiedź jest błędna, ale przyszła szybko.
 
 **Parametry** (zgodnie z dokumentacją Gemini 3):
 
