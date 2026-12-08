@@ -119,12 +119,12 @@ jobs:
       - name: Smoke test
         run: |
           # The service may need a few seconds to start (cold start).
-          curl -fsS --retry 6 --retry-delay 5 --retry-all-errors "${URL}/healthz" | grep -q '"status":"ok"'
+          curl -fsS --retry 6 --retry-delay 5 --retry-all-errors "${URL}/health" | grep -q '"status":"ok"'
 
-          allowed="$(curl -sS -D - -o /dev/null -H "Origin: ${ALLOWED_ORIGINS}" "${URL}/healthz")"
+          allowed="$(curl -sS -D - -o /dev/null -H "Origin: ${ALLOWED_ORIGINS}" "${URL}/health")"
           echo "${allowed}" | grep -qi "^access-control-allow-origin: ${ALLOWED_ORIGINS}"
 
-          other="$(curl -sS -D - -o /dev/null -H "Origin: https://evil.example" "${URL}/healthz")"
+          other="$(curl -sS -D - -o /dev/null -H "Origin: https://evil.example" "${URL}/health")"
           if echo "${other}" | grep -qi "^access-control-allow-origin:"; then
             echo "CORS allowed a foreign origin"; exit 1
           fi
