@@ -16,7 +16,9 @@ Python 3.14, FastAPI, Pydantic v2, `google-genai` SDK in Vertex AI mode. Runs on
 ## Rules
 
 - Auth to Vertex AI via ADC only (service account on Cloud Run, `gcloud auth application-default login` locally). No API keys in code, env or tests.
-- Config via env: `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`, `GOOGLE_GENAI_USE_VERTEXAI`, `GEMINI_MODEL`, `ALLOWED_ORIGINS`, limits. See `.env.example`.
+- Config via env: `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`, `GEMINI_MODEL`, `ALLOWED_ORIGINS`, limits. See `.env.example`. Every value is required (no production defaults in code); missing config stops the app at startup.
+- Create the Gen AI client explicitly with `enterprise=True`, project and location, never from an env switch, so a missing setting can never fall back to the Developer API and an API key. (`vertexai` is the legacy name of the same flag.)
+- `/docs`, `/redoc` and `/openapi.json` are disabled: the demo API is public and not meant to be browsed.
 - Structured output: request JSON with a response schema, then validate with Pydantic anyway. Invalid → exactly one retry (with the validation error fed back), then `502` with code `AI_INVALID_RESPONSE`.
 - Time budget: the whole request must fit in 30 s end to end. Model call timeout ~20 s; skip the retry if the budget is spent and return the error.
 - Prompt injection: document text goes in the user turn between unique delimiters; the system instruction says it is data. If the model reports embedded instructions, surface them in `warnings`.

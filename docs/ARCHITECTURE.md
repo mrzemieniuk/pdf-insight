@@ -118,6 +118,11 @@ Błędy:
 | 502 | `AI_INVALID_RESPONSE` | odpowiedź modelu niezgodna ze schematem po ponownej próbie |
 | 503 | `AI_UNAVAILABLE` | błąd lub limit po stronie Vertex AI |
 | 504 | `AI_TIMEOUT` | przekroczony budżet czasu |
+| 404 | `NOT_FOUND` | nieznana ścieżka |
+| 405 | `METHOD_NOT_ALLOWED` | zła metoda HTTP |
+| 500 | `INTERNAL_ERROR` | nieoczekiwany błąd; odpowiedź bez szczegółów |
+
+Odpowiedź `429` zawiera nagłówek `Retry-After` (sekundy). Każda odpowiedź ma nagłówek `X-Request-ID`. Odpowiedzi z błędem (także `413` i `429`) niosą nagłówki CORS dla dozwolonego originu, żeby przeglądarka pokazała użytkownikowi komunikat zamiast ogólnego błędu sieci.
 
 Treść błędu: `{"error": {"code": "…", "message": "…"}}`. Frontend pokazuje komunikat po polsku na podstawie kodu.
 
@@ -148,8 +153,7 @@ Backend (zmienne środowiskowe Cloud Run):
 | Zmienna | Przykład |
 |---|---|
 | `GOOGLE_CLOUD_PROJECT` | ID projektu GCP (sekret GitHub Actions, nie w repo) |
-| `GOOGLE_CLOUD_LOCATION` | `global` lub region UE; ustalany w Etapie 3 razem z modelem (`global` nie gwarantuje rezydencji danych) |
-| `GOOGLE_GENAI_USE_VERTEXAI` | `true` |
+| `GOOGLE_CLOUD_LOCATION` | `eu` (wielo-regionalny endpoint Vertex AI, przetwarzanie w UE; do potwierdzenia pierwszym wywołaniem w Etapie 3b). `global` nie gwarantuje rezydencji danych |
 | `GEMINI_MODEL` | ustalany w Etapie 3 |
 | `ALLOWED_ORIGINS` | `https://mrzemieniuk.github.io` |
 | `MAX_BODY_BYTES` | `3000000` |
@@ -164,7 +168,7 @@ Wartości limitów są startowe; ostateczne ustalimy po pomiarach w Etapie 3.
 - **Frontend:** GitHub Actions → lint › typecheck › test › build → `actions/deploy-pages`.
 - **Backend:** GitHub Actions → ruff › mypy › pytest → build obrazu → Artifact Registry → Cloud Run. Uwierzytelnienie przez Workload Identity Federation ograniczone do repozytorium `mrzemieniuk/pdf-insight`; bez kluczy JSON w sekretach.
 - **Infrastruktura:** jednorazowy skrypt `infra/setup-gcp.sh` (API, service accounty, WIF, Artifact Registry, budżet). Uruchamia go właściciel projektu.
-- **Koszty:** budget alert na projekcie, `max-instances` na Cloud Run, limit żądań w aplikacji. Limiter działa w pamięci jednej instancji, więc przy kilku instancjach jest przybliżony; twardą granicę kosztów dają `max-instances` i budget alert.
+- **Koszty:** budget alert na projekcie, `max-instances` na Cloud Run, limit żądań w aplikacji. Limiter działa w pamięci jednej instancji, więc przy kilku instancjach jest przybliżony. Kluczem jest ostatni wpis nagłówka `X-Forwarded-For` (dopisany przez infrastrukturę Google); wcześniejsze wpisy dostarcza klient i są ignorowane, więc nie da się ich podrobić. Gdy nagłówka brak, kluczem jest adres połączenia. Założenie o zachowaniu nagłówka na Cloud Run sprawdzamy w Etapie 4 na wdrożonej usłudze; twardą granicę kosztów dają `max-instances` i budget alert.
 
 ## Decyzje
 
