@@ -18,7 +18,7 @@ Kryteria: dokumenty spójne z briefem; `.env` ignorowany przez git; brak kodu.
 
 Zmergowany jako PR #1.
 
-### Etap 1: Szkielet frontendu i deploy na Pages 🔄
+### Etap 1: Szkielet frontendu i deploy na Pages ✅
 
 - Vite 8 + React 19.3 + TypeScript 6.0 `strict` (nie 7.x: typescript-eslint wspiera TS < 6.1), ESLint (zakaz `any`, `console.log`), Prettier, Vitest
 - `base: '/pdf-insight/'`, struktura `components/ lib/ api/`
@@ -28,11 +28,15 @@ Zmergowany jako PR #1.
 
 Kryteria: pusta strona działa pod `https://mrzemieniuk.github.io/pdf-insight/`; CI zielone na PR.
 
-### Etap 2: Schemat i testy kontraktowe ⬜
+Zmergowany jako PR #2; deploy na Pages sprawdzony na produkcji.
 
-- `frontend/src/lib/schema.ts` (Zod) i `backend/app/schema.py` (Pydantic), z polami `warnings` i `meta` (w tym kształt ostrzeżeń o wartościach: `UNVERIFIED_AMOUNT`, `UNVERIFIED_DATE`)
-- `fixtures/results/valid/` i `invalid/` (braki pól, złe ISO, za mało zdań, za dużo punktów, złe typy)
+### Etap 2: Schemat i testy kontraktowe 🔄
+
+- `frontend/src/lib/schema.ts` (Zod) i `backend/app/schema.py` (Pydantic), z polami `warnings` i `meta`. Schemat wymusza to, co jednoznaczne (`keyPoints` 3–7, formaty ISO, enum `type`, niepuste `summary` z górnym limitem). Liczba zdań podsumowania to ostrzeżenie w Etapie 3, bo liczenie zdań identycznie w Pythonie i TypeScripcie jest kruche („sp. z o.o.”, „nr 14/2026”)
+- Kształt ostrzeżeń: `{code, pages?, detail?}`; kod to napis `UPPER_SNAKE`, nie zamknięty enum, więc nieznany kod nie unieważnia wyniku. Nowe pola mają wartości domyślne (zgodność z historią w localStorage, F-09)
+- `fixtures/results/valid/` i `invalid/` (braki pól, złe ISO, pusty `summary`, za mało i za dużo punktów, złe typy)
 - Testy Vitest i pytest na tych samych plikach
+- Szkielet backendu potrzebny do pytest: `pyproject.toml`, `uv.lock`, ruff, mypy `strict`. Job `Backend` w `ci.yml` już w tym etapie, żeby testy kontraktowe pilnował CI (programista dopisuje `Backend` do wymaganych sprawdzeń w rulesecie)
 
 Kryteria: oba schematy akceptują i odrzucają te same fixtures.
 
@@ -41,7 +45,8 @@ Kryteria: oba schematy akceptują i odrzucają te same fixtures.
 - FastAPI: `POST /api/analyze`, `GET /healthz`, kody błędów z `ARCHITECTURE.md`
 - Klient Gemini (Vertex, ADC), structured output, jedna ponowna próba z błędem walidacji, budżet czasu
 - Prompt `analyze_v1` w pliku, zasady z ADR 0005
-- Post-processing: weryfikacja kwot i dat względem tekstu, ostrzeżenia
+- Post-processing: weryfikacja kwot i dat względem tekstu, liczba zdań podsumowania (3–5) jako ostrzeżenie, ostrzeżenia
+- Schemat podzielony na część modelową (bez `fileName` i `pages`, które ustawia backend) i pełny wynik
 - Limity (body, tekst, strony, rate limit), CORS z env, logi bez treści
 - Wybór modelu na podstawie dokumentacji (czas odpowiedzi, cena, dostępność) oraz lokalizacji Vertex AI: preferowany region UE; `global` nie gwarantuje rezydencji danych, więc jeśli zostaje, opisujemy to w ADR 0002 i README
 - Błędy walidacji FastAPI (domyślnie 422) mapowane na `400 INVALID_REQUEST`; rate limit w pamięci działa per instancja, więc jest przybliżony
@@ -53,7 +58,7 @@ Kryteria: lokalnie testowy PDF (tekst wklejony do żądania) daje poprawny JSON 
 ### Etap 4: Infrastruktura GCP i deploy backendu ⬜
 
 - `infra/setup-gcp.sh`: włączenie API, Artifact Registry, service account usługi (`roles/aiplatform.user`), service account deployu, Workload Identity Federation ograniczone do repo, budżet, wyłączenie cache Vertex AI
-- Workflow: ruff › mypy › pytest › build › skan obrazu (Trivy) › push › deploy na Cloud Run (`max-instances`, timeout)
+- Workflow (ruff, mypy i pytest działają już w CI od Etapu 2): build › skan obrazu (Trivy) › push › deploy na Cloud Run (`max-instances`, timeout)
 - Skrypt uruchamia programista; Claude go przygotowuje i opisuje
 
 Kryteria: `/healthz` odpowiada z Cloud Run; CORS przepuszcza tylko domenę demo; zmierzony cold start.
