@@ -17,7 +17,10 @@ def create_router(settings: Settings, analyzer: Analyzer | None) -> APIRouter:
         # No model call: this only says the process is up.
         return {"status": "ok"}
 
-    @router.post("/api/analyze", response_model=AnalysisResult)
+    # exclude_unset: optional fields that were never set (a warning without ``detail``) are left out
+    # instead of sent as null, which the frontend schema would reject. Required nullable fields
+    # such as document.title are always set explicitly, so they stay in the response.
+    @router.post("/api/analyze", response_model=AnalysisResult, response_model_exclude_unset=True)
     async def analyze(payload: AnalyzeRequest) -> AnalysisResult:
         if len(payload.pages) > settings.max_pages:
             raise AppError(413, ErrorCode.PAYLOAD_TOO_LARGE, "The document has too many pages.")

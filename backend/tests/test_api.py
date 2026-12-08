@@ -10,7 +10,7 @@ from app.api.models import AnalyzeRequest
 from app.factory import create_app
 from app.schema import AnalysisResult
 
-from .conftest import FakeAnalyzer, valid_request
+from .conftest import FIXTURES, FakeAnalyzer, valid_request
 from .support import make_settings
 
 URL = "/api/analyze"
@@ -36,6 +36,14 @@ def test_analyze_returns_a_valid_result(client: TestClient, analyzer: FakeAnalyz
     # The body is a valid result under the shared schema.
     AnalysisResult.model_validate(response.json())
     assert response.json()["document"]["language"] == "pl"
+
+
+def test_the_response_equals_the_shared_fixture_exactly(
+    client: TestClient, analyzer: FakeAnalyzer
+) -> None:
+    # No extra nulls: the frontend schema rejects "detail": null and "pages": null.
+    expected = json.loads((FIXTURES / "full-contract-with-warnings.json").read_text("utf-8"))
+    assert client.post(URL, json=valid_request()).json() == expected
 
 
 def test_analyze_hands_the_parsed_request_to_the_analyzer(
