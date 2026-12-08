@@ -23,7 +23,17 @@ Szczegóły: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Decyzje: [docs/adr/](
 
 ## Uruchomienie lokalne
 
-Uzupełniane w kolejnych etapach.
+Wymagany Node 24 (wersja w `frontend/.nvmrc`).
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Aplikacja działa pod `http://localhost:5173/pdf-insight/`. Pozostałe komendy: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run preview`.
+
+Uruchomienie backendu: uzupełniane w kolejnych etapach.
 
 ## Zmienne środowiskowe
 
