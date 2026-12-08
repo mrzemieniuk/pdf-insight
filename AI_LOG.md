@@ -146,3 +146,13 @@ Twarde reguły z `CLAUDE.md` są też egzekwowane narzędziami (ESLint, mypy, te
 - Zmiany w kodzie: limit pojedynczego wywołania 27 s, opcja `--repeat` w `smoke.py`, testy długiego dokumentu z atrapą modelu (132 strony: jedno wywołanie, ostatnia strona w prompcie, numery stron w ostrzeżeniach, szybki post-processing).
 - Sprawdzone na prawdziwym modelu przez `GeminiAnalyzer`: 144 strony w 19,0 s, ostrzeżenia z numerami stron z całego dokumentu. Na produkcji: dokument wygenerowany w przeglądarce, 130 stron, wynik w 9,6 s, bez błędów w konsoli.
 - **Niesprawdzone:** prawdziwy, zróżnicowany długi dokument (pomiary na powtórzonym tekście), więcej prób na ogonie rozkładu czasu, jakość wyniku na długim tekście (evale w 7c).
+
+### Etap 7b: Historia analiz (2026-12-08)
+
+- Zakres uzgodniony przed pracą, decyzje w ADR 0011. Najpierw magazyn jako czysta logika z wstrzykiwanym `Storage` (15 testów: limit 10, kolejność, uszkodzony JSON, uszkodzony pojedynczy wpis, wpis w starym formacie, brak magazynu, magazyn rzucający wyjątki, pełny limit), dopiero potem interfejs.
+- Zapisujemy tylko wynik, bez tekstu dokumentu i pliku. Odczyt jest nieufny: każdy wpis przechodzi przez ten sam schemat Zod co odpowiedź backendu, a uszkodzony jest pomijany. Gdy magazyn jest pełny, najstarsze wpisy są usuwane, aż nowy się zmieści; gdy się nie mieści, użytkownik dostaje informację, a wynik nadal działa.
+- Interfejs: lista „Ostatnie analizy” w stanie pustym, otwarcie wpisu bez wywołania backendu i bez ponownego zapisu, usuwanie wpisu, czyszczenie z potwierdzeniem w interfejsie, informacja o przechowywaniu w przeglądarce, fokus po usunięciu.
+- Sprawdzone: 236 testów frontendu (w tym `axe-core` z historią i otwartym potwierdzeniem, tekst z magazynu renderowany jako tekst). W przeglądarce na buildzie produkcyjnym (historia wczytana z pliku w `dist`, bo CSP blokuje skrypty inline): wpis przeżywa odświeżenie, otwiera się bez żadnego żądania do API, usuwanie i czyszczenie działają, przy 360 px brak przewijania w poziomie, a długa nazwa się zawija.
+- `Deploy backend` po PR-ze 7a (limit 27 s) przeszedł razem z testem dymnym.
+- **Niesprawdzone:** zapis historii po prawdziwej analizie na produkcji (wymaga merge'u i deployu Pages), zachowanie przy prawdziwie pełnym `localStorage` w przeglądarce (w testach tylko atrapa), tryb prywatny różnych przeglądarek, czytnik ekranu.
+

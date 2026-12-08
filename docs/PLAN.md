@@ -119,7 +119,7 @@ Zmergowany jako PR #11. Sprawdzone na produkcji (Pages i Cloud Run): dokument z 
 
 Etap podzielony na trzy PR-y.
 
-#### Etap 7a: F-08, długie dokumenty 🔄
+#### Etap 7a: F-08, długie dokumenty ✅
 
 Decyzje i pomiary: ADR 0010.
 
@@ -129,9 +129,15 @@ Decyzje i pomiary: ADR 0010.
 
 Kryteria: dokument 100+ stron mieści się w 30 s (sprawdzone na produkcji: 130 stron w 9,6 s) albo ograniczenie jest jawne (limit 400 000 znaków, bez cichego obcinania).
 
-#### Etap 7b: F-09, historia ⬜
+Zmergowany jako PR #12; `Deploy backend` z limitem 27 s przeszedł razem z testem dymnym.
 
-- Historia ostatnich 10 analiz w localStorage (walidacja Zod przy odczycie, `try/catch`, usuwanie wpisu i czyszczenie całości, informacja o przechowywaniu w przeglądarce)
+#### Etap 7b: F-09, historia 🔄
+
+Decyzje i uzasadnienia: ADR 0011.
+
+- Historia ostatnich 10 analiz w localStorage (tylko wynik, walidacja Zod przy odczycie, `try/catch`, usuwanie wpisu i czyszczenie całości z potwierdzeniem, informacja o przechowywaniu w przeglądarce, otwarcie wpisu bez backendu)
+
+Kryteria: wpis przeżywa odświeżenie strony i otwiera się bez połączenia z backendem; uszkodzony lub niedostępny magazyn nie psuje analizy.
 
 #### Etap 7c: evale i raport ⬜
 
